@@ -312,3 +312,57 @@ html, body {
 @media (min-width: 1024px) {
     .admin-chat-container { border-radius: 0; height: 100vh; max-width: 100%; }
 }
+
+/* ─── Floating "Threads-style" mobile navbar ───────────────── */
+@media (max-width: 991px) {
+    .admin-mobile-navbar {
+        left: 12px;
+        right: 12px;
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        height: 64px;
+        padding: 6px 8px;
+        border: 1px solid rgba(255, 255, 255, .1);
+        border-radius: 26px;
+        background: rgba(18, 18, 20, .82);
+        backdrop-filter: blur(24px) saturate(180%);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
+        box-shadow:
+            0 16px 44px rgba(0, 0, 0, .42),
+            0 2px 8px rgba(0, 0, 0, .28);
+    }
+
+    .mobile-nav-item {
+        height: 100%;
+        gap: 2px;
+        border-radius: 20px;
+        font-size: .62rem;
+        letter-spacing: .1px;
+        color: rgba(255, 255, 255, .62);
+    }
+
+    .mobile-nav-item i {
+        font-size: 1.22rem;
+    }
+
+    .mobile-nav-item.active {
+        color: #ff6a00;
+        background: rgba(255, 106, 0, .12);
+    }
+
+    .mobile-nav-item.active i {
+        transform: translateY(-1px) scale(1.06);
+        filter: none;
+    }
+
+    .mobile-nav-item.active::after {
+        display: none;
+    }
+
+    .mobile-nav-badge {
+        border-color: #141416;
+    }
+
+    .admin-main {
+        height: calc(100% - 74px - env(safe-area-inset-bottom, 0px)) !important;
+    }
+}

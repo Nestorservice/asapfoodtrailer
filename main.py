@@ -4,7 +4,11 @@ ASAP Food Trailer — Main FastAPI Application
 
 import json
 import os
+import re
+import time
 import asyncio
+from collections import defaultdict, deque
+from urllib.parse import urlparse
 from fastapi import (
     FastAPI,
     Request,
@@ -14,6 +18,7 @@ from fastapi import (
     HTTPException,
     Depends,
     Header,
+    BackgroundTasks,
 )
 from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -25,7 +30,18 @@ from config import settings
 from services.database import db
 from services.seo import seo_service
 from services.analytics import analytics_service
-from services.auth import auth_service
+from services.auth import (
+    auth_service,
+    is_admin,
+    require_admin_api,
+    require_admin_page,
+    set_session_cookie,
+    clear_session_cookie,
+    verify_admin_password,
+    save_custom_password,
+    admin_configured,
+    get_admin_identifier,
+)
 from services.image_processor import image_processor
 from services.email_service import email_service
 from services.chat_service import chat_service, check_rate_limit
@@ -83,6 +99,9 @@ app.add_middleware(HeadRequestMiddleware)
 async def cache_headers_middleware(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path
+    # Jamais de cache pour l'administration et les API (données privées).
+    if path.startswith(("/admin", "/api/")):
+        response.headers["Cache-Control"] = "no-store"
     if path.startswith("/assets/") or path.startswith("/uploads/"):
         if path.endswith((".webp", ".avif", ".jpg", ".jpeg", ".png", ".gif", ".svg", ".ico",
                           ".woff", ".woff2", ".ttf", ".otf")):
@@ -103,6 +122,27 @@ async def cache_headers_middleware(request: Request, call_next):
         response.headers.setdefault("Permissions-Policy",
                                     "camera=(), microphone=(self), geolocation=(), payment=()")
     return response
+
+
+# ─── Vérification d'origine (anti-CSRF) ───────────────────────
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+@app.middleware("http")
+async def origin_check_middleware(request: Request, call_next):
+    """Reject cross-site state-changing requests when an Origin is provided."""
+    if request.method not in _SAFE_METHODS:
+        origin = request.headers.get("origin")
+        if origin:
+            origin_host = urlparse(origin).netloc.lower()
+            allowed = {request.headers.get("host", "").lower()}
+            allowed.add(urlparse(settings.SITE_URL).netloc.lower())
+            if origin_host and origin_host not in allowed:
+                return JSONResponse(
+                    {"success": False, "detail": "Cross-origin request rejected"},
+                    status_code=403,
+                )
+    return await call_next(request)
 
 # Static files
 app.mount("/assets", StaticFiles(directory=settings.STATIC_DIR), name="assets")
@@ -141,8 +181,8 @@ async def health_check():
 
 
 @app.get("/api/diagnostics/storage")
-async def diagnostics_storage():
-    """Test cloud storage connectivity."""
+async def diagnostics_storage(_admin: str = Depends(require_admin_api)):
+    """Test cloud storage connectivity (admin only)."""
     return image_processor.test_storage()
 
 
@@ -200,7 +240,13 @@ async def _keep_alive():
 
 @app.on_event("startup")
 async def startup_event():
-    asyncio.create_task(_keep_alive())
+    """Optional keep-alive (Render only). Disabled by default on the VPS."""
+    if os.getenv("ENABLE_KEEPALIVE", "false").lower() == "true":
+        asyncio.create_task(_keep_alive())
+    if not settings.SESSION_SECRET:
+        print("[AUTH] SESSION_SECRET absent — sessions invalidées au redémarrage.")
+    if not admin_configured():
+        print("[AUTH] ADMIN_PASSWORD absent — connexion admin désactivée.")
 
 
 # ─── Template Helpers ─────────────────────────────────────────
@@ -230,6 +276,8 @@ def get_base_context(request: Request) -> dict:
             "x": settings.SOCIAL_X,
         },
         "app_mode": settings.APP_MODE,
+        "site_url": settings.SITE_URL,
+        "admin_logged_in": is_admin(request),
     }
 
 
@@ -245,7 +293,9 @@ async def track_analytics(request: Request, call_next):
         not path.startswith("/assets")
         and not path.startswith("/uploads")
         and not path.startswith("/api")
+        and not path.startswith("/admin")
         and not path.startswith("/favicon")
+        and path not in ("/health", "/robots.txt", "/sitemap.xml")
         and response.status_code == 200
     ):
         try:
@@ -299,6 +349,16 @@ async def homepage(request: Request):
     except Exception as e:
         print(f"[ERROR] get_testimonials failed: {e}")
         ctx["testimonials"] = []
+    # Real inventory counts per category (no fabricated figures)
+    try:
+        all_trucks = db.get_trucks()
+        ctx["category_counts"] = {
+            "truck": sum(1 for t in all_trucks if t.get("category") == "truck"),
+            "trailer": sum(1 for t in all_trucks if t.get("category") == "trailer"),
+        }
+    except Exception as e:
+        print(f"[ERROR] category counts failed: {e}")
+        ctx["category_counts"] = {"truck": 0, "trailer": 0}
     return templates.TemplateResponse("index.html", ctx)
 
 
@@ -344,7 +404,14 @@ async def catalog(
 
 
 @app.get("/food-trucks", response_class=HTMLResponse)
-async def food_trucks_page(request: Request):
+async def food_trucks_page(
+    request: Request,
+    condition: Optional[str] = None,
+    usage: Optional[str] = None,
+    min_price: Optional[str] = None,
+    max_price: Optional[str] = None,
+    search: Optional[str] = None,
+):
     """Dedicated Food Trucks landing page (category filter pre-applied)."""
     ctx = get_base_context(request)
     ctx["meta"] = seo_service.generate_meta_tags(page="food_trucks")
@@ -353,17 +420,34 @@ async def food_trucks_page(request: Request):
             [("Home", "/"), ("Food Trucks", "/food-trucks")]
         )
     )
+    filters = {"category": "truck"}
+    for key, value in (
+        ("condition", condition),
+        ("usage", usage),
+        ("min_price", min_price),
+        ("max_price", max_price),
+        ("search", search),
+    ):
+        if value:
+            filters[key] = value
     try:
-        ctx["trucks"] = db.get_trucks({"category": "truck"})
+        ctx["trucks"] = db.get_trucks(filters)
     except Exception as e:
         print(f"[ERROR] get_trucks failed: {e}")
         ctx["trucks"] = []
-    ctx["filters"] = {"category": "truck"}
+    ctx["filters"] = filters
     return templates.TemplateResponse("catalog.html", ctx)
 
 
 @app.get("/food-trailers", response_class=HTMLResponse)
-async def food_trailers_page(request: Request):
+async def food_trailers_page(
+    request: Request,
+    condition: Optional[str] = None,
+    usage: Optional[str] = None,
+    min_price: Optional[str] = None,
+    max_price: Optional[str] = None,
+    search: Optional[str] = None,
+):
     """Dedicated Food Trailers landing page (category filter pre-applied)."""
     ctx = get_base_context(request)
     ctx["meta"] = seo_service.generate_meta_tags(page="food_trailers")
@@ -372,12 +456,22 @@ async def food_trailers_page(request: Request):
             [("Home", "/"), ("Food Trailers", "/food-trailers")]
         )
     )
+    filters = {"category": "trailer"}
+    for key, value in (
+        ("condition", condition),
+        ("usage", usage),
+        ("min_price", min_price),
+        ("max_price", max_price),
+        ("search", search),
+    ):
+        if value:
+            filters[key] = value
     try:
-        ctx["trucks"] = db.get_trucks({"category": "trailer"})
+        ctx["trucks"] = db.get_trucks(filters)
     except Exception as e:
         print(f"[ERROR] get_trucks failed: {e}")
         ctx["trucks"] = []
-    ctx["filters"] = {"category": "trailer"}
+    ctx["filters"] = filters
     return templates.TemplateResponse("catalog.html", ctx)
 
 
@@ -420,13 +514,31 @@ async def contact_page(request: Request):
 @app.get("/admin", response_class=HTMLResponse)
 async def admin_login(request: Request):
     """Admin login page."""
+    if is_admin(request):
+        target = request.query_params.get("next", "/admin/dashboard")
+        if not target.startswith("/admin"):
+            target = "/admin/dashboard"
+        return RedirectResponse(target, status_code=303)
     ctx = get_base_context(request)
+    target = request.query_params.get("next", "")
+    ctx["next_url"] = target if target.startswith("/admin") else ""
+    ctx["admin_configured"] = admin_configured()
     return templates.TemplateResponse("admin/login.html", ctx)
+
+
+@app.get("/admin/logout")
+async def admin_logout(request: Request):
+    response = RedirectResponse("/admin", status_code=303)
+    clear_session_cookie(response)
+    return response
 
 
 @app.get("/admin/dashboard", response_class=HTMLResponse)
 async def admin_dashboard(request: Request, days: int = 30):
     """Admin dashboard with analytics."""
+    redirect = require_admin_page(request)
+    if redirect:
+        return redirect
     # Clamp days to valid range
     days = max(7, min(days, 365))
     ctx = get_base_context(request)
@@ -466,6 +578,9 @@ async def admin_dashboard(request: Request, days: int = 30):
 @app.get("/admin/inventory", response_class=HTMLResponse)
 async def admin_inventory(request: Request):
     """Admin inventory management page."""
+    redirect = require_admin_page(request)
+    if redirect:
+        return redirect
     ctx = get_base_context(request)
     try:
         ctx["trucks"] = db.get_trucks()
@@ -483,6 +598,9 @@ async def admin_inventory(request: Request):
 @app.get("/admin/leads", response_class=HTMLResponse)
 async def admin_leads(request: Request):
     """Admin leads management page."""
+    redirect = require_admin_page(request)
+    if redirect:
+        return redirect
     ctx = get_base_context(request)
     try:
         ctx["leads"] = db.get_leads()
@@ -502,6 +620,9 @@ async def admin_leads(request: Request):
 @app.get("/admin/testimonials", response_class=HTMLResponse)
 async def admin_testimonials(request: Request):
     """Admin testimonials gallery management."""
+    redirect = require_admin_page(request)
+    if redirect:
+        return redirect
     ctx = get_base_context(request)
     try:
         ctx["testimonials"] = db.get_testimonials()
@@ -514,6 +635,9 @@ async def admin_testimonials(request: Request):
 @app.get("/admin/settings", response_class=HTMLResponse)
 async def admin_settings_page(request: Request):
     """Admin settings page — manage phone numbers."""
+    redirect = require_admin_page(request)
+    if redirect:
+        return redirect
     ctx = get_base_context(request)
     try:
         ctx["phone_settings"] = db.get_settings()
@@ -534,12 +658,17 @@ async def api_get_settings():
 
 
 @app.put("/api/settings")
-async def api_update_settings(request: Request):
-    """API: Update settings (phone numbers)."""
+async def api_update_settings(request: Request, _admin: str = Depends(require_admin_api)):
+    """API: Update settings (phone numbers). Admin only."""
     data = await request.json()
     allowed_keys = {"whatsapp", "phone_call", "phone_sms"}
-    filtered = {k: v for k, v in data.items() if k in allowed_keys}
-    result = db.update_settings(filtered)
+    filtered = {k: str(v).strip()[:40] for k, v in data.items() if k in allowed_keys}
+    if not filtered:
+        raise HTTPException(status_code=400, detail="No valid setting provided")
+    try:
+        result = db.update_settings(filtered)
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to save settings")
     return {"success": True, "settings": result}
 
 
@@ -548,89 +677,8 @@ async def api_update_settings(request: Request):
 # ═══════════════════════════════════════════════════════════════
 
 
-@app.get("/admin/chat", response_class=HTMLResponse)
-async def admin_chat_page(request: Request):
-    """Admin chat page — real-time messaging with visitors."""
-    ctx = get_base_context(request)
-    return templates.TemplateResponse("admin/chat.html", ctx)
-
-
-@app.post("/api/chat/token")
-async def api_chat_token(request: Request):
-    """Generate a Stream Chat token for a visitor."""
-    # Rate limit check
-    client_ip = request.client.host if request.client else "unknown"
-    if not check_rate_limit(client_ip):
-        raise HTTPException(status_code=429, detail="Too many requests")
-
-    body = await request.json()
-    name = body.get("name", "").strip()
-    email = body.get("email", "").strip()
-    page = body.get("page", "/")
-
-    if not name or not email:
-        raise HTTPException(status_code=400, detail="Name and email required")
-
-    if not chat_service.enabled:
-        raise HTTPException(status_code=503, detail="Chat not configured")
-
-    visitor_id = chat_service.generate_visitor_id(name, email)
-    chat_service.upsert_visitor(visitor_id, name, email, page)
-    token = chat_service.create_visitor_token(visitor_id)
-
-    if not token:
-        raise HTTPException(status_code=500, detail="Token generation failed")
-
-    return {
-        "token": token,
-        "visitor_id": visitor_id,
-        "api_key": settings.STREAM_API_KEY,
-    }
-
-
-@app.post("/api/chat/channel")
-async def api_chat_channel(request: Request):
-    """Create or get a chat channel for a visitor."""
-    body = await request.json()
-    visitor_id = body.get("visitor_id", "")
-    name = body.get("name", "Visitor")
-    email = body.get("email", "")
-    page = body.get("page", "/")
-
-    if not visitor_id:
-        raise HTTPException(status_code=400, detail="visitor_id required")
-
-    if not chat_service.enabled:
-        raise HTTPException(status_code=503, detail="Chat not configured")
-
-    result = chat_service.get_or_create_channel(visitor_id, name, email, page)
-    if not result:
-        raise HTTPException(status_code=500, detail="Channel creation failed")
-
-    return result
-
-
-@app.get("/api/chat/admin-token")
-async def api_chat_admin_token():
-    """Generate a Stream Chat token for the admin."""
-    if not chat_service.enabled:
-        raise HTTPException(status_code=503, detail="Chat not configured")
-
-    chat_service.ensure_admin_user()
-    token = chat_service.create_admin_token()
-
-    if not token:
-        raise HTTPException(status_code=500, detail="Admin token generation failed")
-
-    return {
-        "token": token,
-        "user_id": "asap-admin",
-        "api_key": settings.STREAM_API_KEY,
-    }
-
-
 @app.get("/api/admin/unread_count")
-async def api_admin_unread_count():
+async def api_admin_unread_count(_admin: str = Depends(require_admin_api)):
     """Return total unread messages count for admin."""
     if not chat_service.enabled:
         return {"unread": 0}
@@ -649,7 +697,10 @@ async def api_vapid_key():
 
 
 @app.post("/api/push/subscribe")
-async def api_push_subscribe(request: Request):
+async def api_push_subscribe(
+    request: Request,
+    _admin: str = Depends(require_admin_api),
+):
     """Save a push subscription for admin notifications."""
     body = await request.json()
     subscription = body.get("subscription", {})
@@ -674,27 +725,42 @@ async def api_push_subscribe(request: Request):
         raise HTTPException(status_code=500, detail="Failed to save subscription")
 
 
-@app.post("/api/push/notify")
-async def api_push_notify(request: Request):
-    """Send push notification to all admin subscribers. Called when a new visitor message arrives."""
-    body = await request.json()
-    title = body.get("title", "New Message — ASAP")
-    message_body = body.get("body", "You have a new message")
-    url = body.get("url", "/admin/chat")
-    channel_id = body.get("channelId", "")
+def _send_admin_push(title, body, url="/admin/chat", channel_id="", tag="", unread_count=None):
+    """Send a Web Push notification to every subscribed admin device.
 
+    Content is always decided by the caller (server-side) — never by a
+    visitor — so a notification can never be used to display arbitrary text.
+    Returns a small dict describing the result; never raises.
+    """
     if not settings.VAPID_PRIVATE_KEY or not settings.VAPID_PUBLIC_KEY:
         return {"ok": False, "reason": "VAPID keys not configured"}
 
     try:
         from pywebpush import webpush, WebPushException
-        import json
+    except ImportError:
+        return {"ok": False, "reason": "pywebpush not installed"}
 
-        subs = db._execute("SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_type='admin'")
-        sent = 0
-        failed_endpoints = []
+    try:
+        subs = db._execute(
+            "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_type='admin'"
+        )
+        payload = {
+            "title": title[:120],
+            "body": body[:200],
+            "url": url,
+            "channelId": channel_id,
+            "icon": "/assets/img/pwa/icon-192.png",
+            "badge": "/assets/img/logo/favicon-32x32.png",
+        }
+        if tag:
+            payload["tag"] = tag
+        if unread_count is not None:
+            payload["unreadCount"] = int(unread_count)
+        data = json.dumps(payload)
+
         total = len(subs or [])
-
+        sent = 0
+        stale = []
         print(f"[Push] Sending to {total} subscriber(s)...")
 
         for sub in (subs or []):
@@ -705,15 +771,9 @@ async def api_push_notify(request: Request):
                         "endpoint": sub["endpoint"],
                         "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}
                     },
-                    data=json.dumps({
-                        "title": title,
-                        "body": message_body,
-                        "url": url,
-                        "channelId": channel_id,
-                        "icon": "/assets/img/logo/logo.jpg"
-                    }),
+                    data=data,
                     vapid_private_key=settings.VAPID_PRIVATE_KEY,
-                    vapid_claims={"sub": settings.VAPID_CLAIMS_EMAIL}
+                    vapid_claims={"sub": settings.VAPID_CLAIMS_EMAIL},
                 )
                 sent += 1
                 print(f"[Push] ✓ Sent to {ep_domain}")
@@ -728,29 +788,144 @@ async def api_push_notify(request: Request):
                             break
                 print(f"[Push] ✗ Failed for {ep_domain}: HTTP {status} — {ex}")
                 if status in (401, 403, 404, 410):
-                    failed_endpoints.append(sub["endpoint"])
+                    stale.append(sub["endpoint"])
             except Exception as ex:
                 print(f"[Push] ✗ Error for {ep_domain}: {ex}")
 
         # Clean up expired subscriptions
-        for ep in failed_endpoints:
+        for ep in stale:
             try:
                 db._execute("DELETE FROM push_subscriptions WHERE endpoint=%s", [ep], fetch="none")
-                print(f"[Push] Cleaned up stale subscription")
+                print("[Push] Cleaned up stale subscription")
             except Exception:
                 pass
 
-        print(f"[Push] Done: {sent}/{total} sent, {len(failed_endpoints)} cleaned")
-        return {"ok": True, "sent": sent, "total": total, "cleaned": len(failed_endpoints)}
-    except ImportError:
-        return {"ok": False, "reason": "pywebpush not installed"}
+        print(f"[Push] Done: {sent}/{total} sent, {len(stale)} cleaned")
+        return {"ok": True, "sent": sent, "total": total, "cleaned": len(stale)}
     except Exception as e:
         print(f"[ERROR] Push notify: {e}")
-        return {"ok": False, "reason": str(e)}
+        return {"ok": False, "reason": "push_failed"}
+
+
+@app.post("/api/push/notify")
+async def api_push_notify(request: Request, _admin: str = Depends(require_admin_api)):
+    """Send a server-controlled admin notification (used by the test button)."""
+    # Rate limit: one notification per 20 seconds per IP.
+    ip = _client_ip(request)
+    now = time.time()
+    attempts = _push_attempts[ip]
+    while attempts and now - attempts[0] > 20:
+        attempts.popleft()
+    if attempts:
+        return {"ok": False, "reason": "rate_limited"}
+    attempts.append(now)
+
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    channel_id = str(body.get("channelId", ""))[:80]
+
+    if body.get("test"):
+        return _send_admin_push(
+            "Test notification — ASAP",
+            "Push notifications are working on this device.",
+            "/admin/settings",
+            tag="asap-test",
+        )
+
+    return _send_admin_push(
+        "New message — ASAP",
+        "You have a new message from a visitor.",
+        "/admin/chat",
+        channel_id,
+    )
+
+
+@app.post("/api/chat/notify-admin")
+async def api_chat_notify_admin(request: Request, background_tasks: BackgroundTasks):
+    """Visitor-triggered alert for a real support conversation.
+
+    The channel id must exist in Stream; content comes from the server, not
+    from the request. Heavily rate-limited to prevent notification spam.
+    """
+    ip = _client_ip(request)
+    now = time.time()
+    attempts = _chat_push_attempts[ip]
+    while attempts and now - attempts[0] > 15:
+        attempts.popleft()
+    if attempts:
+        return {"ok": False, "reason": "rate_limited"}
+    attempts.append(now)
+
+    if not chat_service.enabled:
+        return {"ok": False, "reason": "chat_unavailable"}
+
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    channel_id = str(body.get("channelId", ""))[:80]
+    if not channel_id.startswith("support-"):
+        raise HTTPException(status_code=400, detail="Invalid channel")
+
+    visitor_name = "Visitor"
+    preview = "New message from a visitor."
+    unread = None
+    found = False
+    try:
+        for ch in chat_service.list_channels():
+            if ch.get("id") == channel_id:
+                found = True
+                visitor_name = (ch.get("visitor_name") or visitor_name)[:60]
+                last = (ch.get("last_message") or "").strip()
+                if last:
+                    preview = last[:140]
+                break
+    except Exception as e:
+        print(f"[Push] Chat lookup failed: {e}")
+        return {"ok": False, "reason": "chat_unavailable"}
+
+    if not found:
+        raise HTTPException(status_code=404, detail="Unknown channel")
+
+    try:
+        unread = chat_service.get_total_unread_count()
+    except Exception:
+        unread = None
+
+    background_tasks.add_task(
+        _send_admin_push,
+        f"💬 {visitor_name}",
+        preview,
+        "/admin/chat",
+        channel_id,
+        f"chat-{channel_id}",
+        unread,
+    )
+    return {"ok": True}
+
+
+@app.delete("/api/push/subscribe")
+async def api_push_unsubscribe(request: Request, _admin: str = Depends(require_admin_api)):
+    """Remove a push subscription when the admin disables notifications."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    endpoint = str(body.get("endpoint", "")).strip()
+    if not endpoint:
+        raise HTTPException(status_code=400, detail="Missing endpoint")
+    try:
+        db._execute("DELETE FROM push_subscriptions WHERE endpoint=%s", [endpoint], fetch="none")
+        return {"ok": True}
+    except Exception as e:
+        print(f"[ERROR] Push unsubscribe: {e}")
+        raise HTTPException(status_code=500, detail="Failed to remove subscription")
 
 
 @app.get("/api/push/status")
-async def api_push_status():
+async def api_push_status(_admin: str = Depends(require_admin_api)):
     """Diagnostic: check how many push subscriptions are saved."""
     try:
         subs = db._execute("SELECT id, endpoint, user_type, created_at FROM push_subscriptions ORDER BY created_at DESC")
@@ -772,35 +947,43 @@ async def api_push_status():
 
 # ─── QUICK REPLIES API ───
 @app.get("/api/admin/quick-replies")
-async def get_quick_replies(request: Request):
+async def get_quick_replies(_admin: str = Depends(require_admin_api)):
     try:
-        # Check token to ensure it's admin (basic protection)
         replies = db._execute("SELECT id, text, created_at FROM quick_replies ORDER BY created_at ASC")
         return {"ok": True, "replies": replies or []}
     except Exception as e:
-        return {"ok": False, "reason": str(e)}
+        print(f"[ERROR] get_quick_replies: {e}")
+        return {"ok": False, "reason": "Unable to load quick replies"}
 
 @app.post("/api/admin/quick-replies")
-async def add_quick_reply(request: Request):
+async def add_quick_reply(
+    request: Request,
+    _admin: str = Depends(require_admin_api),
+):
     import uuid
     try:
         body = await request.json()
         qr_id = str(uuid.uuid4())
-        text = body.get("text", "").strip()
+        text = str(body.get("text", "")).strip()[:500]
         if not text:
             return {"ok": False, "reason": "Text is empty"}
         db._execute("INSERT INTO quick_replies (id, text) VALUES (%s, %s)", [qr_id, text], fetch="none")
         return {"ok": True, "id": qr_id, "text": text}
     except Exception as e:
-        return {"ok": False, "reason": str(e)}
+        print(f"[ERROR] add_quick_reply: {e}")
+        return {"ok": False, "reason": "Unable to save quick reply"}
 
 @app.delete("/api/admin/quick-replies/{qr_id}")
-async def delete_quick_reply(qr_id: str, request: Request):
+async def delete_quick_reply(
+    qr_id: str,
+    _admin: str = Depends(require_admin_api),
+):
     try:
         db._execute("DELETE FROM quick_replies WHERE id=%s", [qr_id], fetch="none")
         return {"ok": True}
     except Exception as e:
-        return {"ok": False, "reason": str(e)}
+        print(f"[ERROR] delete_quick_reply: {e}")
+        return {"ok": False, "reason": "Unable to delete quick reply"}
 
 
 # Service Worker must be served from root for scope
@@ -818,87 +1001,105 @@ async def service_worker():
 # ═══════════════════════════════════════════════════════════════
 
 
-# Custom passwords storage
-CUSTOM_PASSWORDS_FILE = os.path.join(settings.DATA_DIR, "custom_passwords.json")
+# ─── Authentification administrateur ─────────────────────────
+_login_attempts = defaultdict(deque)
 
-def get_custom_passwords():
-    import json
-    if os.path.exists(CUSTOM_PASSWORDS_FILE):
-        try:
-            with open(CUSTOM_PASSWORDS_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return {}
-    return {}
 
-def save_custom_password(identifier, new_password):
-    import json
-    os.makedirs(settings.DATA_DIR, exist_ok=True)
-    passwords = get_custom_passwords()
-    passwords[identifier.lower()] = new_password
-    with open(CUSTOM_PASSWORDS_FILE, "w", encoding="utf-8") as f:
-        json.dump(passwords, f, indent=2)
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _login_rate_limited(ip: str) -> bool:
+    now = time.time()
+    window = settings.LOGIN_WINDOW_MINUTES * 60
+    attempts = _login_attempts[ip]
+    while attempts and now - attempts[0] > window:
+        attempts.popleft()
+    return len(attempts) >= settings.LOGIN_MAX_ATTEMPTS
+
+
+@app.get("/api/auth/status")
+async def api_auth_status(request: Request):
+    """Public: whether the current browser holds a valid admin session."""
+    identifier = get_admin_identifier(request)
+    return {"authenticated": bool(identifier)}
+
 
 @app.post("/api/auth/login")
 async def api_auth_login(request: Request):
-    """API: Admin & User login endpoint accepting Phone or Email."""
-    body = await request.json()
-    identifier = (body.get("identifier") or body.get("email") or body.get("phone") or "").strip().lower()
-    password = str(body.get("password", "")).strip()
+    """API: Admin login. Single strong password, rate limited."""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON")
 
-    if not identifier or not password:
-        return {"success": False, "detail": "Veuillez entrer un numéro de téléphone/email et un mot de passe."}
-
-    # Accepted default passwords: teacher12 (enseignant), parent123 (parents), 12345, admin, or env ADMIN_PASSWORD
-    env_admin_pass = os.getenv("ADMIN_PASSWORD", "12345")
-    valid_default_passwords = {"teacher12", "parent123", "12345", "admin", env_admin_pass}
-
-    # Check if a custom password was saved for this user or default
-    custom_passwords = get_custom_passwords()
-    saved_user_pass = custom_passwords.get(identifier) or custom_passwords.get("default") or custom_passwords.get("admin@asapfoodtrailer.com")
-
-    # Check validity
-    is_valid = False
-    if saved_user_pass and password == saved_user_pass:
-        is_valid = True
-    elif password in valid_default_passwords:
-        is_valid = True
-
-    if is_valid:
-        import hashlib, time
-
-        token = hashlib.sha256(f"{identifier}{time.time()}".encode()).hexdigest()
-        from starlette.responses import JSONResponse
-
-        response = JSONResponse({"success": True, "redirect": "/admin/dashboard"})
-        response.set_cookie(
-            "admin_token",
-            token,
-            httponly=True,
-            secure=not settings.DEBUG,
-            samesite="lax",
-            max_age=86400,
+    ip = _client_ip(request)
+    if _login_rate_limited(ip):
+        return JSONResponse(
+            {"success": False, "detail": "Too many attempts. Try again later."},
+            status_code=429,
         )
-        return response
 
-    return {"success": False, "detail": "Mot de passe incorrect. Essayez 'teacher12' ou 'parent123'."}
+    identifier = (body.get("identifier") or body.get("email") or body.get("phone") or "admin").strip().lower()
+    password = str(body.get("password", ""))
+    if not identifier or not password:
+        return JSONResponse(
+            {"success": False, "detail": "Password is required."},
+            status_code=400,
+        )
+
+    if not admin_configured():
+        return JSONResponse(
+            {"success": False, "detail": "Admin access is not configured on this server."},
+            status_code=503,
+        )
+
+    if not verify_admin_password(identifier, password):
+        _login_attempts[ip].append(time.time())
+        return JSONResponse(
+            {"success": False, "detail": "Invalid credentials."},
+            status_code=401,
+        )
+
+    _login_attempts.pop(ip, None)
+    target = body.get("next") or "/admin/dashboard"
+    if not isinstance(target, str) or not target.startswith("/admin"):
+        target = "/admin/dashboard"
+
+    response = JSONResponse({"success": True, "redirect": target})
+    set_session_cookie(response, identifier)
+    return response
 
 
 @app.post("/api/auth/change-password")
-async def api_change_password(request: Request):
-    """API: Change password endpoint."""
-    body = await request.json()
-    identifier = (body.get("identifier") or body.get("email") or body.get("phone") or "admin@asapfoodtrailer.com").strip().lower()
-    new_password = str(body.get("new_password", "")).strip()
+async def api_change_password(
+    request: Request,
+    admin_identifier: str = Depends(require_admin_api),
+):
+    """API: Change the admin password. Requires a valid session + current password."""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON")
 
-    if not new_password or len(new_password) < 4:
-        return {"success": False, "detail": "Le mot de passe doit contenir au moins 4 caractères."}
+    current = str(body.get("current_password", ""))
+    new_password = str(body.get("new_password", ""))
 
-    save_custom_password(identifier, new_password)
+    if not verify_admin_password(admin_identifier, current):
+        raise HTTPException(status_code=403, detail="Current password is incorrect")
+    if len(new_password) < 12:
+        raise HTTPException(status_code=400, detail="Password must be at least 12 characters")
+    if new_password == current:
+        raise HTTPException(status_code=400, detail="New password must differ from the current one")
+
+    save_custom_password(admin_identifier, new_password)
     save_custom_password("admin@asapfoodtrailer.com", new_password)
     save_custom_password("default", new_password)
 
-    return {"success": True, "message": "Mot de passe modifié avec succès !"}
+    return {"success": True, "message": "Password updated."}
 
 
 @app.get("/api/trucks")
@@ -955,6 +1156,7 @@ async def api_create_truck(
     equipment: str = Form(""),
     featured: bool = Form(False),
     images: List[UploadFile] = File(default=[]),
+    _admin: str = Depends(require_admin_api),
 ):
     """API: Create a new truck with image upload."""
     # Generate slug
@@ -1014,17 +1216,30 @@ async def api_create_truck(
 
 
 @app.put("/api/trucks/{truck_id}")
-async def api_update_truck(truck_id: str, request: Request):
+async def api_update_truck(
+    truck_id: str,
+    request: Request,
+    _admin: str = Depends(require_admin_api),
+):
     """API: Update a truck."""
-    body = await request.json()
-    truck = db.update_truck(truck_id, body)
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON")
+    try:
+        truck = db.update_truck(truck_id, body)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     if not truck:
         raise HTTPException(status_code=404, detail="Truck not found")
     return {"success": True, "truck": truck}
 
 
 @app.delete("/api/trucks/{truck_id}")
-async def api_delete_truck(truck_id: str):
+async def api_delete_truck(
+    truck_id: str,
+    _admin: str = Depends(require_admin_api),
+):
     """API: Delete a truck."""
     success = db.delete_truck(truck_id)
     if not success:
@@ -1036,6 +1251,7 @@ async def api_delete_truck(truck_id: str):
 async def api_add_truck_images(
     truck_id: str,
     images: List[UploadFile] = File(...),
+    _admin: str = Depends(require_admin_api),
 ):
     """API: Upload new images to an existing vehicle."""
     # Get existing truck
@@ -1068,7 +1284,11 @@ async def api_add_truck_images(
 
 
 @app.delete("/api/trucks/{truck_id}/images")
-async def api_remove_truck_image(truck_id: str, request: Request):
+async def api_remove_truck_image(
+    truck_id: str,
+    request: Request,
+    _admin: str = Depends(require_admin_api),
+):
     """API: Remove a specific image from a vehicle."""
     body = await request.json()
     image_url = body.get("image_url", "")
@@ -1089,23 +1309,62 @@ async def api_remove_truck_image(truck_id: str, request: Request):
         return {"success": False, "detail": "Image not found in vehicle"}
 
 
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
+_lead_attempts = defaultdict(deque)
+_push_attempts = defaultdict(deque)
+_chat_push_attempts = defaultdict(deque)
+
+
 @app.post("/api/leads")
 async def api_create_lead(
+    request: Request,
+    background_tasks: BackgroundTasks,
     customer_name: str = Form(...),
     email: str = Form(...),
     phone: str = Form(""),
     truck_id: str = Form(""),
     message: str = Form(""),
+    interest: str = Form(""),
+    source: str = Form(""),
 ):
     """API: Create a new lead from quote request or contact form."""
+    name = customer_name.strip()[:120]
+    email_clean = email.strip()[:200]
+    phone_clean = phone.strip()[:40]
+    message_clean = message.strip()[:4000]
+    truck_id_clean = truck_id.strip()[:80]
+    interest_clean = interest.strip()[:120]
+    source_clean = (source or interest_clean or "website").strip()[:120]
+
+    if not name:
+        raise HTTPException(status_code=400, detail="Name is required")
+    if not _EMAIL_RE.match(email_clean):
+        raise HTTPException(status_code=400, detail="A valid email is required")
+
+    # Anti-spam : 5 demandes par 10 minutes et par IP.
+    ip = _client_ip(request)
+    now = time.time()
+    attempts = _lead_attempts[ip]
+    while attempts and now - attempts[0] > 600:
+        attempts.popleft()
+    if len(attempts) >= 5:
+        raise HTTPException(status_code=429, detail="Too many requests. Please try again later.")
+    attempts.append(now)
+
     lead_data = {
-        "customer_name": customer_name,
-        "email": email,
-        "phone": phone,
-        "truck_id": truck_id,
-        "message": message,
+        "customer_name": name,
+        "name": name,
+        "email": email_clean,
+        "phone": phone_clean,
+        "truck_id": truck_id_clean,
+        "message": message_clean,
+        "source": source_clean,
     }
-    lead = db.create_lead(lead_data)
+    try:
+        lead = db.create_lead(lead_data)
+    except Exception as e:
+        print(f"[ERROR] api_create_lead: {e}")
+        raise HTTPException(status_code=500, detail="Unable to save your request. Please try again.")
 
     # Send email notification (non-blocking — won't fail the request)
     try:
@@ -1113,11 +1372,24 @@ async def api_create_lead(
     except Exception as e:
         print(f"Email notification failed (non-critical): {e}")
 
+    # Push alert to the admin app (same worker, after the response is sent)
+    detail = f"{name}"
+    if source_clean:
+        detail += f" · {source_clean}"
+    background_tasks.add_task(
+        _send_admin_push,
+        "New quote request — ASAP",
+        detail,
+        "/admin/leads",
+        "",
+        "asap-lead",
+    )
+
     return {"success": True, "lead": lead}
 
 
 @app.get("/api/analytics/dashboard")
-async def api_analytics_dashboard():
+async def api_analytics_dashboard(_admin: str = Depends(require_admin_api)):
     """API: Get dashboard analytics data."""
     try:
         events = db.get_analytics(days=30)
@@ -1155,6 +1427,7 @@ async def api_create_testimonial(
     text: str = Form(""),
     rating: int = Form(5),
     role: str = Form(""),
+    _admin: str = Depends(require_admin_api),
 ):
     """API: Upload a new testimonial (image and/or text)."""
     testimonial_data = {}
@@ -1188,7 +1461,10 @@ async def api_create_testimonial(
 
 
 @app.delete("/api/testimonials/{testimonial_id}")
-async def api_delete_testimonial(testimonial_id: str):
+async def api_delete_testimonial(
+    testimonial_id: str,
+    _admin: str = Depends(require_admin_api),
+):
     """API: Delete a testimonial."""
     success = db.delete_testimonial(testimonial_id)
     if not success:
@@ -1273,10 +1549,11 @@ async def api_chat_channel(request: Request):
 
 
 @app.get("/api/chat/admin-token")
-async def api_chat_admin_token():
+async def api_chat_admin_token(_admin: str = Depends(require_admin_api)):
     """API: Generate admin Stream Chat token."""
     if not chat_service.enabled:
         raise HTTPException(status_code=503, detail="Chat service unavailable")
+    chat_service.ensure_admin_user()
     token = chat_service.create_admin_token()
     if not token:
         raise HTTPException(status_code=500, detail="Admin token generation failed")
@@ -1288,7 +1565,7 @@ async def api_chat_admin_token():
 
 
 @app.get("/api/chat/channels")
-async def api_chat_channels():
+async def api_chat_channels(_admin: str = Depends(require_admin_api)):
     """API: List all chat channels (admin)."""
     try:
         channels = chat_service.list_channels()
@@ -1299,7 +1576,10 @@ async def api_chat_channels():
 
 
 @app.post("/api/chat/resolve")
-async def api_chat_resolve(request: Request):
+async def api_chat_resolve(
+    request: Request,
+    _admin: str = Depends(require_admin_api),
+):
     """API: Mark a chat conversation as resolved."""
     try:
         body = await request.json()
@@ -1321,6 +1601,9 @@ async def api_chat_resolve(request: Request):
 @app.get("/admin/chat", response_class=HTMLResponse)
 async def admin_chat(request: Request):
     """Admin chat management page."""
+    redirect = require_admin_page(request)
+    if redirect:
+        return redirect
     ctx = get_base_context(request)
     ctx["stream_api_key"] = settings.STREAM_API_KEY
     return templates.TemplateResponse("admin/chat.html", ctx)

@@ -3,16 +3,16 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Settings — ASAP Admin</title>
-    <link rel="shortcut icon" href="/assets/img/logo/favicon.ico" type="image/x-icon">
-    <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/logo/favicon-32x32.png">
+    {% include "partials/admin_pwa.html" %}
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="/assets/css/admin.css">
+    <link rel="stylesheet" href="/assets/css/asap-admin.css?v=20261104">
     <style>
         .settings-card {
             background: #fff;
@@ -116,6 +116,85 @@
             margin-bottom: 12px;
         }
 
+        .notif-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 16px 0;
+            border-top: 1px solid rgba(12, 12, 14, .08);
+        }
+
+        .notif-row:first-of-type {
+            border-top: 0;
+            padding-top: 0;
+        }
+
+        .notif-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+        }
+
+        .notif-copy strong {
+            font-size: .92rem;
+            color: var(--admin-ink, #0c0c0e);
+        }
+
+        .notif-hint {
+            font-size: .78rem;
+            color: #888;
+            line-height: 1.45;
+        }
+
+        .notif-btn {
+            padding: 11px 20px;
+            font-size: .86rem;
+            flex-shrink: 0;
+        }
+
+        .notif-btn.is-on {
+            background: #0c0c0e;
+            color: #fff;
+        }
+
+        .notif-ghost {
+            border: 1px solid rgba(12, 12, 14, .16);
+            background: #fff;
+            color: #333;
+            border-radius: 12px;
+            padding: 10px 18px;
+            font-weight: 600;
+            font-size: .84rem;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .notif-ghost:hover {
+            border-color: #ff6b00;
+            color: #ff6b00;
+        }
+
+        .notif-install {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            margin-top: 18px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: #f8f5f0;
+            font-size: .8rem;
+            line-height: 1.5;
+            color: #6b665d;
+        }
+
+        .notif-install i {
+            color: #ff6b00;
+            font-size: 1rem;
+            margin-top: 1px;
+        }
+
         .number-preview {
             display: flex;
             align-items: center;
@@ -181,7 +260,7 @@
             <a href="/admin/settings" class="nav-item active"><i class="bi bi-gear"></i> Settings</a>
             <div class="nav-divider"></div>
             <a href="/" class="nav-item"><i class="bi bi-globe"></i> View Website</a>
-            <a href="/admin" class="nav-item" style="color:#ff6b6b;"><i class="bi bi-box-arrow-left"></i> Sign Out</a>
+            <a href="/admin/logout" class="nav-item nav-item--logout"><i class="bi bi-box-arrow-left"></i> Sign Out</a>
         </nav>
     </aside>
     <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
@@ -210,7 +289,7 @@
                             <div class="phone-field">
                                 <label><i class="bi bi-whatsapp" style="color:#25d366;"></i> WhatsApp Number</label>
                                 <input type="text" class="phone-input" id="whatsappInput" name="whatsapp"
-                                    placeholder="e.g. 12345678901" value="{{ phone_settings.whatsapp }}">
+                                    placeholder="e.g. 12345678901" value="">
                                 <div class="hint">Number without + sign. Used for the WhatsApp button and chat links.
                                 </div>
                             </div>
@@ -220,7 +299,7 @@
                                 <label><i class="bi bi-telephone-fill" style="color:#0d6efd;"></i> Phone Number
                                     (Calls)</label>
                                 <input type="text" class="phone-input" id="callInput" name="phone_call"
-                                    placeholder="e.g. +1 (201) 645-3364" value="{{ phone_settings.phone_call }}">
+                                    placeholder="e.g. +1 (201) 645-3364" value="">
                                 <div class="hint">Displayed on the website for incoming calls.</div>
                             </div>
                         </div>
@@ -228,7 +307,7 @@
                             <div class="phone-field">
                                 <label><i class="bi bi-chat-dots-fill" style="color:#6f42c1;"></i> SMS Number</label>
                                 <input type="text" class="phone-input" id="smsInput" name="phone_sms"
-                                    placeholder="e.g. 12345678901" value="{{ phone_settings.phone_sms }}">
+                                    placeholder="e.g. 12345678901" value="">
                                 <div class="hint">Number for SMS/text messages. Without + sign.</div>
                             </div>
                         </div>
@@ -249,48 +328,84 @@
                     <h6><i class="bi bi-eye"></i> Currently Active Numbers</h6>
                     <div class="number-preview">
                         <i class="bi bi-whatsapp whatsapp-icon"></i>
-                        <span id="previewWA">{% if phone_settings.whatsapp %}{{ phone_settings.whatsapp }}{% else
-                            %}<span class="empty">Not set</span>{% endif %}</span>
+                        <span id="previewWA"><span class="empty">Not set</span></span>
                     </div>
                     <div class="number-preview">
                         <i class="bi bi-telephone-fill call-icon"></i>
-                        <span id="previewCall">{% if phone_settings.phone_call %}{{ phone_settings.phone_call }}{% else
-                            %}<span class="empty">Not set</span>{% endif %}</span>
+                        <span id="previewCall"><span class="empty">Not set</span></span>
                     </div>
                     <div class="number-preview">
                         <i class="bi bi-chat-dots-fill sms-icon"></i>
-                        <span id="previewSMS">{% if phone_settings.phone_sms %}{{ phone_settings.phone_sms }}{% else
-                            %}<span class="empty">Not set</span>{% endif %}</span>
+                        <span id="previewSMS"><span class="empty">Not set</span></span>
                     </div>
                 </div>
+            </div>
             <!-- Password Management Card -->
             <div class="settings-card mt-4">
-                <h5><i class="bi bi-shield-lock" style="color:#ff6b00;"></i> Sécurité & Mot de Passe</h5>
+                <h5><i class="bi bi-shield-lock" style="color:#ff6b00;"></i> Security &amp; password</h5>
                 <p style="color:#666;font-size:.9rem;margin-bottom:20px;">
-                    Modifiez votre mot de passe de connexion. Les mots de passe par défaut sont <strong>teacher12</strong> (Enseignant) et <strong>parent123</strong> (Parent).
+                    Choose a password of at least 12 characters. You will stay signed in on this device.
                 </p>
 
                 <form id="passwordForm" onsubmit="changePassword(event)">
                     <div class="row">
                         <div class="col-md-6">
                             <div class="phone-field">
-                                <label><i class="bi bi-person-fill" style="color:#ff6b00;"></i> Identifiant (Téléphone ou Email)</label>
-                                <input type="text" class="phone-input" id="passIdentifier" placeholder="+12016453364 ou admin@asapfoodtrailer.com" value="+12016453364">
+                                <label><i class="bi bi-key-fill" style="color:#ff6b00;"></i> Current password</label>
+                                <input type="password" class="phone-input" id="currentPasswordInput"
+                                    placeholder="Your current password" required autocomplete="current-password">
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="phone-field">
-                                <label><i class="bi bi-key-fill" style="color:#ff6b00;"></i> Nouveau Mot de Passe</label>
-                                <input type="password" class="phone-input" id="newPasswordInput" placeholder="Entrez le nouveau mot de passe" required minlength="4">
+                                <label><i class="bi bi-shield-check" style="color:#ff6b00;"></i> New password</label>
+                                <input type="password" class="phone-input" id="newPasswordInput"
+                                    placeholder="At least 12 characters" required minlength="12"
+                                    autocomplete="new-password">
                             </div>
                         </div>
                     </div>
                     <div class="d-flex align-items-center gap-3 mt-2">
                         <button type="submit" class="save-btn" id="savePassBtn">
-                            <i class="bi bi-shield-check"></i> Enregistrer le Nouveau Mot de Passe
+                            <i class="bi bi-shield-check"></i> Update password
                         </button>
                     </div>
                 </form>
+            </div>
+
+            <!-- Notifications & PWA Card -->
+            <div class="settings-card mt-4">
+                <h5><i class="bi bi-bell-fill" style="color:#ff6b00;"></i> Notifications &amp; app</h5>
+                <p style="color:#666;font-size:.9rem;margin-bottom:20px;">
+                    Install the admin on your phone or computer and get an alert for every new chat message and quote
+                    request — even when the app is closed. The app icon shows the number of unread conversations.
+                </p>
+
+                <div class="notif-row">
+                    <div class="notif-copy">
+                        <strong>Push notifications</strong>
+                        <span class="notif-hint" id="pushStateText">Checking this device…</span>
+                    </div>
+                    <button type="button" class="save-btn notif-btn" id="enablePushBtn" onclick="toggleAdminPush()">
+                        <i class="bi bi-bell"></i> Enable
+                    </button>
+                </div>
+
+                <div class="notif-row notif-row--muted">
+                    <div class="notif-copy">
+                        <strong>Test delivery</strong>
+                        <span class="notif-hint">Send a notification to every device subscribed to this account.</span>
+                    </div>
+                    <button type="button" class="notif-ghost" id="testPushBtn" onclick="sendTestPush()">
+                        <i class="bi bi-send"></i> Send test
+                    </button>
+                </div>
+
+                <div class="notif-install" id="installHint">
+                    <i class="bi bi-phone"></i>
+                    <span>To install: open this page in Chrome or Safari and choose <strong>“Add to Home Screen”</strong>
+                        (Share menu on iPhone).</span>
+                </div>
             </div>
         </div>
 
@@ -325,7 +440,10 @@
             <span>Réglages</span>
         </a>
     </nav>
-    <script src="/assets/js/admin-global.js"></script>
+    {% include "partials/config.html" %}
+    <script src="/assets/js/vendor/supabase.min.js"></script>
+    <script src="/assets/js/asap-supabase.js?v=20261226"></script>
+    <script src="/assets/js/admin-global.js?v=20261226"></script>
 
     <!-- Toast -->
     <div class="asap-toast" id="asapToast"></div>
@@ -344,6 +462,33 @@
             setTimeout(function () { t.className = 'asap-toast'; }, 3500);
         }
 
+        function updatePreviews(data) {
+            function setPreview(id, val) {
+                var el = document.getElementById(id);
+                if (el) el.innerHTML = val ? ('') : '<span class="empty">Not set</span>';
+                if (el && val) el.textContent = val;
+            }
+            setPreview('previewWA', data.whatsapp || '');
+            setPreview('previewCall', data.phone_call || '');
+            setPreview('previewSMS', data.phone_sms || '');
+        }
+
+        async function loadSettings() {
+            try {
+                var res = await window.AdminGlobal.sb.from('settings').select('key, value');
+                if (res.error) throw res.error;
+                var map = {};
+                (res.data || []).forEach(function (r) { map[r.key] = r.value || ''; });
+                document.getElementById('whatsappInput').value = map.whatsapp || '';
+                document.getElementById('callInput').value = map.phone_call || '';
+                document.getElementById('smsInput').value = map.phone_sms || '';
+                updatePreviews(map);
+            } catch (e) {
+                console.error(e);
+                showToast('Unable to load settings', 'error');
+            }
+        }
+
         async function saveSettings(e) {
             e.preventDefault();
             var btn = document.getElementById('saveBtn');
@@ -359,24 +504,15 @@
             };
 
             try {
-                var resp = await fetch('/api/settings', {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(data)
-                });
-                var result = await resp.json();
-                if (result.success) {
-                    showToast('Settings saved successfully!', 'success');
-                    status.style.display = 'inline';
-                    // Update preview
-                    document.getElementById('previewWA').innerHTML = data.whatsapp || '<span class="empty">Not set</span>';
-                    document.getElementById('previewCall').innerHTML = data.phone_call || '<span class="empty">Not set</span>';
-                    document.getElementById('previewSMS').innerHTML = data.phone_sms || '<span class="empty">Not set</span>';
-                } else {
-                    showToast('Error saving settings', 'error');
-                }
+                var rows = Object.keys(data).map(function (k) { return { key: k, value: data[k] }; });
+                var res = await window.AdminGlobal.sb.from('settings').upsert(rows, { onConflict: 'key' });
+                if (res.error) throw res.error;
+                showToast('Settings saved successfully!', 'success');
+                status.style.display = 'inline';
+                updatePreviews(data);
+                if (window.AdminGlobal.triggerRebuild) window.AdminGlobal.triggerRebuild().catch(function () { });
             } catch (err) {
-                showToast('Connection error: ' + err.message, 'error');
+                showToast('Error saving settings: ' + (err.message || ''), 'error');
             }
 
             btn.disabled = false;
@@ -387,31 +523,113 @@
             e.preventDefault();
             var btn = document.getElementById('savePassBtn');
             btn.disabled = true;
-            btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Modification...';
+            btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Updating...';
 
-            var identifier = document.getElementById('passIdentifier').value.trim();
-            var newPassword = document.getElementById('newPasswordInput').value.trim();
+            var currentPassword = document.getElementById('currentPasswordInput').value;
+            var newPassword = document.getElementById('newPasswordInput').value;
 
             try {
-                var resp = await fetch('/api/auth/change-password', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ identifier: identifier, new_password: newPassword })
-                });
-                var result = await resp.json();
-                if (result.success) {
-                    showToast(result.message || 'Mot de passe mis à jour avec succès !', 'success');
-                    document.getElementById('newPasswordInput').value = '';
-                } else {
-                    showToast(result.detail || 'Erreur lors de la modification', 'error');
-                }
+                var sb = window.AdminGlobal.sb;
+                var s = await sb.auth.getSession();
+                var session = s && s.data ? s.data.session : null;
+                if (!session) throw new Error('Session expirée, reconnectez-vous.');
+                if (!newPassword || newPassword.length < 12) throw new Error('Le nouveau mot de passe doit contenir au moins 12 caractères.');
+                var verify = await sb.auth.signInWithPassword({ email: session.user.email, password: currentPassword });
+                if (verify.error) throw new Error('Current password is incorrect');
+                var upd = await sb.auth.updateUser({ password: newPassword });
+                if (upd.error) throw new Error(upd.error.message || 'Could not update the password.');
+                showToast('Password updated.', 'success');
+                document.getElementById('newPasswordInput').value = '';
+                document.getElementById('currentPasswordInput').value = '';
             } catch (err) {
-                showToast('Erreur : ' + err.message, 'error');
+                showToast(err.message || 'Could not update the password.', 'error');
             }
 
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-shield-check"></i> Enregistrer le Nouveau Mot de Passe';
+            btn.innerHTML = '<i class="bi bi-shield-check"></i> Update password';
         }
+
+        /* ─── Push notifications & PWA ─── */
+        async function refreshPushUi() {
+            var stateEl = document.getElementById('pushStateText');
+            var btn = document.getElementById('enablePushBtn');
+            var hint = document.getElementById('installHint');
+            if (!stateEl || !btn || !window.AdminGlobal) return;
+
+            if (window.matchMedia('(display-mode: standalone)').matches && hint) {
+                hint.style.display = 'none';
+            }
+
+            var state = await window.AdminGlobal.getPushState();
+            if (state === 'subscribed') {
+                stateEl.textContent = 'On for this device — the app icon shows unread chats.';
+                btn.innerHTML = '<i class="bi bi-check-circle-fill"></i> Enabled';
+                btn.classList.add('is-on');
+                btn.disabled = false;
+            } else if (state === 'granted') {
+                stateEl.textContent = 'Permission granted — finish setup on this device.';
+                btn.innerHTML = '<i class="bi bi-bell"></i> Enable';
+                btn.classList.remove('is-on');
+                btn.disabled = false;
+            } else if (state === 'denied') {
+                stateEl.textContent = 'Blocked in your browser settings. Allow notifications for this site, then reload.';
+                btn.innerHTML = '<i class="bi bi-bell-slash"></i> Blocked';
+                btn.classList.remove('is-on');
+                btn.disabled = true;
+            } else if (state === 'unsupported') {
+                stateEl.textContent = 'This browser does not support push notifications.';
+                btn.style.display = 'none';
+            } else {
+                stateEl.textContent = 'Not enabled on this device yet.';
+                btn.innerHTML = '<i class="bi bi-bell"></i> Enable';
+                btn.classList.remove('is-on');
+                btn.disabled = false;
+            }
+        }
+
+        async function toggleAdminPush() {
+            if (!window.AdminGlobal) return;
+            var state = await window.AdminGlobal.getPushState();
+            var btn = document.getElementById('enablePushBtn');
+
+            if (state === 'subscribed') {
+                if (!confirm('Disable notifications on this device?')) return;
+                await window.AdminGlobal.disablePush();
+                showToast('Notifications disabled on this device.', 'success');
+                await refreshPushUi();
+                return;
+            }
+
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Enabling…'; }
+            var result = await window.AdminGlobal.enablePush();
+            if (result.ok) {
+                showToast('Notifications enabled.', 'success');
+            } else if (result.reason === 'denied') {
+                showToast('Notifications are blocked in your browser settings.', 'error');
+            } else {
+                showToast('Could not enable notifications on this device.', 'error');
+            }
+            await refreshPushUi();
+        }
+
+        async function sendTestPush() {
+            if (!window.AdminGlobal) return;
+            var btn = document.getElementById('testPushBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Sending…';
+            var result = await window.AdminGlobal.testPush();
+            if (result && result.ok) {
+                var n = typeof result.sent === 'number' ? result.sent : 0;
+                showToast(n > 0 ? 'Test sent to ' + n + ' device(s).' : 'No subscribed device found — enable notifications first.', n > 0 ? 'success' : 'error');
+            } else {
+                showToast('Test failed: ' + (result && result.reason ? result.reason : 'unknown error'), 'error');
+            }
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-send"></i> Send test';
+        }
+
+        document.addEventListener('DOMContentLoaded', refreshPushUi);
+        window.AdminGlobal.ready.then(loadSettings).catch(function () { });
     </script>
 </body>
 

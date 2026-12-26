@@ -1,247 +1,192 @@
 {% extends "base.html" %}
 
-{% block jsonld %}
-{% if breadcrumbs_jsonld %}
-<script type="application/ld+json">{{ breadcrumbs_jsonld | safe }}</script>
-{% endif %}
-{% endblock %}
-
 {% block content %}
 
-<!-- Page Header -->
-<div class="inner-hero bg-cover"
-    style="background: linear-gradient(135deg, rgba(10,10,10,0.85), rgba(10,10,10,0.6)), url('https://images.unsplash.com/photo-1565123409695-7b5ef63a2efb?w=1400&q=70'); background-size: cover; background-position: center; padding: 160px 0 80px;">
-    <div class="container">
-        <div class="row">
-            <div class="col-lg-8">
-                <div class="heading1">
-                    <span class="sub-title2" style="color:#ff6b00;">Get in Touch</span>
-                    <h1 style="color:#fff; font-family:'Outfit',sans-serif; font-weight:900;">Contact Us</h1>
-                    <nav aria-label="breadcrumb" class="mt-16">
-                        <ol class="breadcrumb" style="background:transparent;padding:0;">
-                            <li class="breadcrumb-item"><a href="/" style="color:rgba(255,255,255,.7);">Home</a></li>
-                            <li class="breadcrumb-item active" style="color:#ff6b00;">Contact</li>
-                        </ol>
-                    </nav>
+<!-- ═══ PAGE HERO ═══ -->
+<section class="page-hero">
+    <div class="container page-hero__inner">
+        <div>
+            <nav class="breadcrumb" aria-label="Breadcrumb">
+                <a href="/">Home</a>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">Contact</span>
+            </nav>
+            <h1 class="page-hero__title">Tell us what<br>you want to <em style="color:var(--orange-heading)">serve.</em></h1>
+            <p class="page-hero__desc">
+                Buying, renting or building from scratch — send a few details and we will come back with
+                realistic options. Or just call; a person answers.
+            </p>
+        </div>
+        <div class="page-hero__side">
+            <a class="btn btn--primary" href="tel:{{ business.phone }}">
+                <span>{{ business.phone }}</span>
+                <span class="btn__icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <path
+                            d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.8 2.1Z" />
+                    </svg>
+                </span>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- ═══ CONTACT ═══ -->
+<section class="section">
+    <div class="container contact-grid">
+
+        <div class="contact-card" data-reveal>
+            <h2 class="contact-card__title">Send a message</h2>
+            <p class="contact-card__sub">Fields marked * are required. We reply within one business day.</p>
+
+            <form data-lead-form data-source="contact_page" style="margin-top:24px" novalidate>
+                <input type="hidden" name="source" value="contact_page">
+                <div class="form-row">
+                    <div class="field">
+                        <label for="contactName">Your name *</label>
+                        <input class="input" type="text" id="contactName" name="customer_name" required
+                            maxlength="120" autocomplete="name" placeholder="Jane Doe">
+                    </div>
+                    <div class="field">
+                        <label for="contactEmail">Email *</label>
+                        <input class="input" type="email" id="contactEmail" name="email" required maxlength="160"
+                            autocomplete="email" placeholder="jane@example.com">
+                    </div>
                 </div>
+                <div class="form-row">
+                    <div class="field">
+                        <label for="contactPhone">Phone</label>
+                        <input class="input" type="tel" id="contactPhone" name="phone" maxlength="40"
+                            autocomplete="tel" placeholder="(713) 555-0100">
+                    </div>
+                    <div class="field">
+                        <label for="contactInterest">I'm interested in</label>
+                        <select class="select" id="contactInterest" name="interest">
+                            <option value="Buying a truck">Buying a food truck</option>
+                            <option value="Buying a trailer">Buying a food trailer</option>
+                            <option value="Renting">Renting a unit</option>
+                            <option value="Custom build">A custom build</option>
+                            <option value="Something else">Something else</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="contactMessage">Message *</label>
+                    <textarea class="textarea" id="contactMessage" name="message" required maxlength="2000"
+                        placeholder="What do you want to serve? What is your budget and timeline?"></textarea>
+                </div>
+                <button class="btn btn--primary btn--lg" type="submit">
+                    <span>Send message</span>
+                    <span class="btn__icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                    </span>
+                </button>
+                <p class="form-note" style="margin-top:12px">We use your details only to answer this enquiry.</p>
+                <div class="form-status" role="status" aria-live="polite"></div>
+            </form>
+        </div>
+
+        <div data-reveal data-delay="1">
+            <h2 class="contact-card__title" style="font-size:1.3rem">Direct lines</h2>
+            <div class="contact-info" style="margin-top:16px">
+                <a class="info-card" href="tel:{{ business.phone }}">
+                    <span class="info-card__icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.8">
+                            <path
+                                d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.8 2.1Z" />
+                        </svg>
+                    </span>
+                    <span>
+                        <span class="info-card__label">Call us</span>
+                        <span class="info-card__value">{{ business.phone }}</span>
+                    </span>
+                </a>
+
+                <a class="info-card" href="mailto:{{ business.email }}">
+                    <span class="info-card__icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.8">
+                            <rect x="3" y="5" width="18" height="14" rx="2" />
+                            <path d="m3 7 9 6 9-6" />
+                        </svg>
+                    </span>
+                    <span>
+                        <span class="info-card__label">Email</span>
+                        <span class="info-card__value">{{ business.email }}</span>
+                    </span>
+                </a>
+
+                <div class="info-card">
+                    <span class="info-card__icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.8">
+                            <path d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11Z" />
+                            <circle cx="12" cy="10" r="2.5" />
+                        </svg>
+                    </span>
+                    <span>
+                        <span class="info-card__label">Shop</span>
+                        <span class="info-card__value">{{ business.address }}</span>
+                    </span>
+                </div>
+
+                {% if business.whatsapp %}
+                <a class="info-card" href="https://wa.me/{{ business.whatsapp }}" target="_blank" rel="noopener">
+                    <span class="info-card__icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                            <path
+                                d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z" />
+                        </svg>
+                    </span>
+                    <span>
+                        <span class="info-card__label">WhatsApp</span>
+                        <span class="info-card__value">Message us directly</span>
+                    </span>
+                </a>
+                {% endif %}
+            </div>
+
+            {% if social.instagram or social.facebook or social.tiktok or social.x %}
+            <div class="contact-socials">
+                {% if social.instagram %}<a href="{{ social.instagram }}" target="_blank"
+                    rel="noopener">Instagram</a>{% endif %}
+                {% if social.facebook %}<a href="{{ social.facebook }}" target="_blank"
+                    rel="noopener">Facebook</a>{% endif %}
+                {% if social.tiktok %}<a href="{{ social.tiktok }}" target="_blank"
+                    rel="noopener">TikTok</a>{% endif %}
+                {% if social.x %}<a href="{{ social.x }}" target="_blank" rel="noopener">X</a>{% endif %}
+            </div>
+            {% endif %}
+
+            <div class="info-card" style="margin-top:20px;align-items:flex-start">
+                <span class="info-card__icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="1.8">
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 7v5l3 2" />
+                    </svg>
+                </span>
+                <span>
+                    <span class="info-card__label">Response time</span>
+                    <span class="info-card__value" style="font-weight:500;font-size:.88rem">Usually within one
+                        business day. For urgent enquiries, call.</span>
+                </span>
             </div>
         </div>
     </div>
-</div>
 
-<div class="sp">
     <div class="container">
-        <div class="row">
-            <!-- Contact Cards -->
-            <div class="col-lg-4">
-                <div class="asap-contact-cards" data-aos="fade-right" data-aos-duration="800">
-                    <div class="contact-card mb-4" style="background:#f8f9fa;border-radius:16px;padding:30px;">
-                        <div class="d-flex align-items-start gap-3">
-                            <div
-                                style="width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,#ff6b00,#ff8c33);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                                <i class="bi bi-telephone" style="color:#fff;font-size:1.2rem;"></i>
-                            </div>
-                            <div>
-                                <h6 style="font-weight:700;margin-bottom:4px;">Phone</h6>
-                                <a href="tel:{{ business.phone }}" style="color:#555;">{{ business.phone }}</a>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="contact-card mb-4" style="background:#f8f9fa;border-radius:16px;padding:30px;">
-                        <div class="d-flex align-items-start gap-3">
-                            <div
-                                style="width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,#ff6b00,#ff8c33);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                                <i class="bi bi-envelope" style="color:#fff;font-size:1.2rem;"></i>
-                            </div>
-                            <div>
-                                <h6 style="font-weight:700;margin-bottom:4px;">Email</h6>
-                                <a href="mailto:{{ business.email }}" style="color:#555;">{{ business.email }}</a>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="contact-card mb-4" style="background:#f8f9fa;border-radius:16px;padding:30px;">
-                        <div class="d-flex align-items-start gap-3">
-                            <div
-                                style="width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,#ff6b00,#ff8c33);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                                <i class="bi bi-geo-alt" style="color:#fff;font-size:1.2rem;"></i>
-                            </div>
-                            <div>
-                                <h6 style="font-weight:700;margin-bottom:4px;">Location</h6>
-                                <p style="color:#555;margin:0;">{{ business.address }}</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="contact-card mb-4" style="background:#f8f9fa;border-radius:16px;padding:30px;">
-                        <div class="d-flex align-items-start gap-3">
-                            <div
-                                style="width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,#ff6b00,#ff8c33);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                                <i class="bi bi-clock" style="color:#fff;font-size:1.2rem;"></i>
-                            </div>
-                            <div>
-                                <h6 style="font-weight:700;margin-bottom:4px;">Hours</h6>
-                                <p style="color:#555;margin:0;">Mon - Sat: 8AM - 6PM<br>Sunday: Closed</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="contact-card mb-4"
-                        style="background:linear-gradient(135deg,#0f1419,#000000);border:1px solid #333;border-radius:16px;padding:30px;box-shadow:0 4px 15px rgba(0,0,0,0.15);">
-                        <div class="d-flex align-items-center gap-3">
-                            <div
-                                style="width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                                <i class="bi bi-twitter-x" style="color:#fff;font-size:1.4rem;"></i>
-                            </div>
-                            <div>
-                                <h6 style="font-weight:700;margin-bottom:2px;color:#fff;">X (Twitter)</h6>
-                                <a href="{{ social.x }}" target="_blank"
-                                    style="color:#ff6b00;text-decoration:none;font-weight:600;">@asapfoodtrucks — Follow us →</a>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="contact-card mb-4"
-                        style="background:linear-gradient(135deg,#000000,#111111);border:1px solid #222;border-radius:16px;padding:30px;box-shadow:0 4px 15px rgba(0,0,0,0.15);">
-                        <div class="d-flex align-items-center gap-3">
-                            <div
-                                style="width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                                <i class="bi bi-tiktok" style="color:#fff;font-size:1.5rem;"></i>
-                            </div>
-                            <div>
-                                <h6 style="font-weight:700;margin-bottom:2px;color:#fff;">TikTok</h6>
-                                <a href="{{ social.tiktok }}" target="_blank"
-                                    style="color:#ff6b00;text-decoration:none;font-weight:600;">@baiyeopwu9q — Follow us →</a>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="contact-card"
-                        style="background:linear-gradient(135deg,#25d366,#128c40);border-radius:16px;padding:30px;">
-                        <div class="d-flex align-items-start gap-3">
-                            <div
-                                style="width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                                <i class="bi bi-whatsapp" style="color:#fff;font-size:1.4rem;"></i>
-                            </div>
-                            <div>
-                                <h6 style="font-weight:700;margin-bottom:4px;color:#fff;">WhatsApp</h6>
-                                <a href="https://wa.me/{{ business.whatsapp }}?text={{ 'Hi! I\'d like to inquire about your food trucks.' | urlencode }}"
-                                    target="_blank" style="color:rgba(255,255,255,0.9);text-decoration:underline;">Chat
-                                    with us now →</a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Contact Form -->
-            <div class="col-lg-8">
-                <div class="asap-contact-form" data-aos="fade-left" data-aos-duration="800"
-                    style="background:#fff;border:1px solid #eee;border-radius:20px;padding:40px;">
-                    <h4 style="font-weight:800;margin-bottom:8px;">Send Us a Message</h4>
-                    <p style="color:#777;margin-bottom:30px;">Fill out the form below and our team will get back to you
-                        within 24 hours.</p>
-                    <form id="contactForm">
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label" for="contactName">Full Name <span style="color:#ff6b00;">*</span></label>
-                                <input type="text" name="customer_name" id="contactName" class="form-control"
-                                    placeholder="John Doe" required style="border-radius:8px;padding:12px;">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label" for="contactEmail">Email <span style="color:#ff6b00;">*</span></label>
-                                <input type="email" name="email" id="contactEmail" class="form-control"
-                                    placeholder="john@example.com" required style="border-radius:8px;padding:12px;">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label" for="contactPhone">Phone Number</label>
-                                <input type="tel" name="phone" id="contactPhone" class="form-control"
-                                    placeholder="(555) 123-4567" style="border-radius:8px;padding:12px;">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label" for="contactInterest">Interest</label>
-                                <select name="interest" id="contactInterest" class="form-select"
-                                    style="border-radius:8px;padding:12px;">
-                                    <option value="general">General Inquiry</option>
-                                    <option value="purchase">Purchase a Vehicle</option>
-                                    <option value="rental">Rent a Vehicle</option>
-                                    <option value="custom">Custom Build</option>
-                                    <option value="financing">Financing Options</option>
-                                </select>
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label" for="contactMessage">Message <span style="color:#ff6b00;">*</span></label>
-                                <textarea name="message" id="contactMessage" class="form-control" rows="5"
-                                    placeholder="Tell us about your project or ask any questions..." required
-                                    style="border-radius:8px;padding:12px;"></textarea>
-                            </div>
-                            <div class="col-12">
-                                <div id="contactError" class="alert alert-danger"
-                                    style="display:none;border-radius:8px;font-size:.9rem;"></div>
-                                <button type="submit" class="theme-btn1" id="contactSubmit"
-                                    style="width:100%;text-align:center;"><span class="text">Send Message </span><span
-                                        class="arrow-all"><span class="arrow1"><i
-                                                class="bi bi-arrow-right"></i></span><span class="arrow2"><i
-                                                class="bi bi-arrow-right"></i></span></span></button>
-                            </div>
-                        </div>
-                    </form>
-                    <div id="contactSuccess" style="display:none;" class="text-center py-5">
-                        <i class="bi bi-check-circle" style="font-size:3.5rem;color:#198754;"></i>
-                        <h4 class="mt-3" style="font-weight:700;">Message Sent!</h4>
-                        <p style="color:#777;">Thank you for reaching out. Our team will contact you within 24 hours.
-                        </p>
-                        <a href="/" class="theme-btn1 mt-3"><span class="text">Back to Home </span><span
-                                class="arrow-all"><span class="arrow1"><i class="bi bi-arrow-right"></i></span><span
-                                    class="arrow2"><i class="bi bi-arrow-right"></i></span></span></a>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Google Map -->
-        <div class="row mt-5">
-            <div class="col-12">
-                <div data-aos="fade-up" data-aos-duration="800"
-                    style="border-radius:20px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
-                    <iframe
-                        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d443086.45674287385!2d-95.73444689703078!3d29.817178358437916!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x8640b8b4488d8501%3A0xca0d02def365053b!2sHouston%2C%20TX%2C%20USA!5e0!3m2!1sen!2s!4v1700000000000!5m2!1sen!2s"
-                        width="100%" height="400" style="border:0;" allowfullscreen="" loading="lazy"
-                        referrerpolicy="no-referrer-when-downgrade">
-                    </iframe>
-                </div>
-            </div>
+        <div class="map-frame" data-reveal>
+            <iframe title="ASAP Food Trucks location"
+                src="https://maps.google.com/maps?q={{ business.address|urlencode }}&amp;output=embed" width="1200"
+                height="420" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
         </div>
     </div>
-</div>
+</section>
 
-{% endblock %}
-
-{% block scripts_extra %}
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        var form = document.getElementById('contactForm');
-        if (form) {
-            form.addEventListener('submit', function (e) {
-                e.preventDefault();
-                var btn = document.getElementById('contactSubmit');
-                var errDiv = document.getElementById('contactError');
-                btn.disabled = true;
-                errDiv.style.display = 'none';
-                var fd = new FormData(form);
-                fetch('/api/leads', { method: 'POST', body: fd })
-                    .then(function (r) { return r.json(); })
-                    .then(function (data) {
-                        if (data.success) {
-                            form.style.display = 'none';
-                            document.getElementById('contactSuccess').style.display = 'block';
-                        } else {
-                            btn.disabled = false;
-                            errDiv.textContent = data.detail || 'Please try again.';
-                            errDiv.style.display = 'block';
-                        }
-                    }).catch(function () {
-                        btn.disabled = false;
-                        errDiv.textContent = 'An error occurred. Please try again.';
-                        errDiv.style.display = 'block';
-                    });
-            });
-        }
-    });
-</script>
 {% endblock %}

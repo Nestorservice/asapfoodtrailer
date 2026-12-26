@@ -1,0 +1,13 @@
+project_id = "gvgojrvsvukjbwfwdtck"
+
+[functions.chat-api]
+verify_jwt = false
+
+[functions.cloudinary-sign]
+verify_jwt = false
+
+[functions.push-notify]
+verify_jwt = false
+
+[functions.rebuild-site]
+verify_jwt = false

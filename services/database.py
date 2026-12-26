@@ -499,16 +499,62 @@ class DatabaseService:
         self._cache_invalidate("fleet_stats")
         return truck_data
 
+    # Colonnes modifiables via l'API d'administration. Toute autre clé est
+    # rejetée : empêche l'injection d'identifiants SQL dans la clause SET.
+    UPDATABLE_COLUMNS = {
+        "title", "slug", "description", "price", "category", "condition",
+        "usage", "status", "featured", "specs", "images",
+    }
+    VALID_CATEGORIES = {"truck", "trailer"}
+    VALID_CONDITIONS = {"new", "used", "custom"}
+    VALID_USAGES = {"sale", "rent"}
+    VALID_STATUSES = {"available", "rented", "sold"}
+
+    @staticmethod
+    def _validated_slug(value) -> str:
+        slug = str(value or "").strip().lower()
+        slug = "".join(c if (c.isalnum() or c == "-") else "-" for c in slug)
+        slug = "-".join(part for part in slug.split("-") if part)
+        if not slug:
+            raise ValueError("Invalid slug")
+        return slug[:120]
+
     def update_truck(self, truck_id: str, update_data: dict) -> Optional[dict]:
+        if not isinstance(update_data, dict):
+            raise ValueError("Invalid update payload")
+        sets = []
+        params = []
+        for key, val in update_data.items():
+            if key not in self.UPDATABLE_COLUMNS:
+                raise ValueError(f"Column not allowed: {key}")
+            if key == "slug":
+                val = self._validated_slug(val)
+            elif key in ("specs", "images"):
+                if not isinstance(val, (dict, list)):
+                    raise ValueError(f"{key} must be a JSON object/array")
+                val = json.dumps(val)
+            elif key == "price":
+                val = int(float(val or 0))
+                if val < 0:
+                    raise ValueError("price must be positive")
+            elif key == "featured":
+                val = bool(val)
+            elif key == "category" and val not in self.VALID_CATEGORIES:
+                raise ValueError("Invalid category")
+            elif key == "condition" and val not in self.VALID_CONDITIONS:
+                raise ValueError("Invalid condition")
+            elif key == "usage" and val not in self.VALID_USAGES:
+                raise ValueError("Invalid usage")
+            elif key == "status" and val not in self.VALID_STATUSES:
+                raise ValueError("Invalid status")
+            elif key in ("title", "description"):
+                val = str(val or "").strip()
+            sets.append(f"{key} = %s")
+            params.append(val)
+        if not sets:
+            raise ValueError("No fields to update")
+        params.append(truck_id)
         try:
-            sets = []
-            params = []
-            for key, val in update_data.items():
-                if key in ("specs", "images"):
-                    val = json.dumps(val) if not isinstance(val, str) else val
-                sets.append(f"{key} = %s")
-                params.append(val)
-            params.append(truck_id)
             self._execute(f"UPDATE trucks SET {', '.join(sets)} WHERE id = %s", params, fetch="none")
             self._cache_invalidate("truck:")
             self._cache_invalidate("trucks:")
@@ -518,7 +564,7 @@ class DatabaseService:
             return self.get_truck(truck_id)
         except Exception as e:
             print(f"[ERROR] update_truck: {e}")
-            return None
+            raise
 
     def delete_truck(self, truck_id: str) -> bool:
         try:
@@ -608,6 +654,7 @@ class DatabaseService:
             self._cache_invalidate("leads")
         except Exception as e:
             print(f"[ERROR] create_lead: {e}")
+            raise
         return lead_data
 
     def get_leads(self) -> list:
@@ -629,18 +676,47 @@ class DatabaseService:
     def record_analytics(self, event: dict):
         event["id"] = str(uuid.uuid4())
         event["timestamp"] = datetime.now(timezone.utc).isoformat()
+        # Accept both shapes: the page-view middleware sends page_path /
+        # device_type / source at the top level, while API events send "page"
+        # and a nested "data" dict. Normalize so the dashboard can aggregate it.
+        page = event.get("page") or event.get("page_path", "")
+        data = dict(event.get("data") or {})
+        if event.get("page_path"):
+            data.setdefault("page_path", event["page_path"])
+        elif page:
+            data.setdefault("page_path", page)
+        for key in ("device_type", "source", "location_city"):
+            if key in event:
+                data.setdefault(key, event[key])
         try:
             self._execute("""
                 INSERT INTO analytics (id, event_type, page, data, ip, user_agent, timestamp)
                 VALUES (%s, %s, %s, %s, %s, %s, %s)
             """, [
                 event["id"], event.get("event_type", ""),
-                event.get("page", ""), json.dumps(event.get("data", {})),
+                page, json.dumps(data),
                 event.get("ip", ""), event.get("user_agent", ""),
                 event["timestamp"]
             ], fetch="none")
         except Exception as e:
             print(f"[ERROR] record_analytics: {e}")
+
+    @staticmethod
+    def _flatten_analytics(row: dict) -> dict:
+        """Expose page_path/device_type/source/city at the top level.
+
+        Older rows may have been written without a payload; they stay valid
+        (they simply count as unknown device / direct source).
+        """
+        data = row.get("data") or {}
+        if not isinstance(data, dict):
+            data = {}
+        flat = dict(row)
+        flat["page_path"] = data.get("page_path") or row.get("page") or "/"
+        flat["device_type"] = data.get("device_type") or "unknown"
+        flat["source"] = data.get("source") or "direct"
+        flat["location_city"] = data.get("location_city") or ""
+        return flat
 
     def get_analytics(self, days: int = 30) -> list:
         cache_key = f"analytics:{days}"
@@ -653,6 +729,7 @@ class DatabaseService:
                 "SELECT * FROM analytics WHERE timestamp >= %s ORDER BY timestamp DESC",
                 [cutoff]
             )
+            result = [self._flatten_analytics(row) for row in result]
             self._cache_set(cache_key, result)
             return result
         except Exception as e:
@@ -692,6 +769,7 @@ class DatabaseService:
             self._cache_invalidate("testimonials")
         except Exception as e:
             print(f"[ERROR] create_testimonial: {e}")
+            raise
         return testimonial_data
 
     def delete_testimonial(self, testimonial_id: str) -> bool:
@@ -748,6 +826,7 @@ class DatabaseService:
             return fallback if fallback is not None else defaults
 
     def update_settings(self, settings_data: dict) -> dict:
+        conn = None
         try:
             conn = self._get_conn()
             with conn.cursor() as cur:
@@ -757,12 +836,19 @@ class DatabaseService:
                         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
                     """, [key, str(value)])
             conn.commit()
-            self._put_conn(conn)
             self._cache_invalidate("settings")
             return settings_data
         except Exception as e:
+            if conn is not None:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
             print(f"[ERROR] update_settings: {e}")
-            return settings_data
+            raise
+        finally:
+            if conn is not None:
+                self._put_conn(conn)
 
     # ─── Chat Sessions ────────────────────────────────────────
 

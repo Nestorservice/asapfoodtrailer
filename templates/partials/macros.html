@@ -1,0 +1,88 @@
+{# ═══════════════════════════════════════════════════════════════
+   Shared public macros — truck cards, price, labels, grid
+   ═══════════════════════════════════════════════════════════════ #}
+
+{% macro money(value) -%}
+${{ "{:,.0f}".format(value or 0) }}
+{%- endmacro %}
+
+{% macro condition_label(value) -%}
+{%- if value == 'new' -%}New build
+{%- elif value == 'used' -%}Pre-owned
+{%- elif value == 'custom' -%}Custom
+{%- else -%}{{ value|title }}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro usage_label(value) -%}
+{%- if value == 'rent' -%}For rent
+{%- else -%}For sale
+{%- endif -%}
+{%- endmacro %}
+
+{% macro status_label(value) -%}
+{%- if value == 'available' -%}Available
+{%- elif value == 'rented' -%}Rented
+{%- elif value == 'sold' -%}Sold
+{%- else -%}{{ value|title }}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro category_label(value) -%}
+{%- if value == 'trailer' -%}Food trailer
+{%- else -%}Food truck
+{%- endif -%}
+{%- endmacro %}
+
+{% macro truck_image(truck, width=640) -%}
+{{ (truck.images[0] if truck.images and truck.images|length else '/assets/img/hero/truck1.webp')|optimize_cloudinary(width) }}
+{%- endmacro %}
+
+{% macro truck_card(truck, reveal=false, delay=0, priority=false) %}
+<article class="truck-card" {% if reveal %}data-reveal{% if delay %} data-delay="{{ delay }}"{% endif %}{% endif %}>
+    <a class="truck-card__media" href="/{{ truck.category }}/{{ truck.slug }}">
+        <img src="{{ truck_image(truck) }}" alt="{{ truck.title }}" width="640" height="480"
+            {% if priority %}loading="eager" fetchpriority="high"{% else %}loading="lazy"{% endif %}
+            decoding="async">
+        <span
+            class="truck-card__badge {% if truck.status == 'available' %}truck-card__badge--available{% endif %}">{{
+            status_label(truck.status) }}</span>
+        <span class="truck-card__cat">{{ category_label(truck.category) }}</span>
+    </a>
+    <div class="truck-card__body">
+        <div class="truck-card__meta">
+            <span>{{ condition_label(truck.condition) }}</span>
+            <span>{{ usage_label(truck.usage) }}</span>
+            {% if truck.specs and truck.specs.length %}<span>{{ truck.specs.length }}</span>{% endif %}
+        </div>
+        <h3 class="truck-card__title">
+            <a href="/{{ truck.category }}/{{ truck.slug }}">{{ truck.title }}</a>
+        </h3>
+        {% if truck.specs and (truck.specs.width or truck.specs.height) %}
+        <p class="truck-card__specs">
+            {% if truck.specs.width %}{{ truck.specs.width }} wide{% endif %}
+            {% if truck.specs.width and truck.specs.height %} · {% endif %}
+            {% if truck.specs.height %}{{ truck.specs.height }} high{% endif %}
+        </p>
+        {% elif truck.description %}
+        <p class="truck-card__specs">{{ truck.description|striptags|truncate(70) }}</p>
+        {% endif %}
+        <div class="truck-card__foot">
+            <span class="truck-card__price">
+                {{ money(truck.price) }}{% if truck.usage == 'rent' %} <small>/ month</small>{% endif %}
+            </span>
+            <span class="truck-card__arrow" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+            </span>
+        </div>
+    </div>
+</article>
+{% endmacro %}
+
+{% macro truck_grid(trucks, limit=0, priority_first=false) %}
+<div class="truck-grid">
+    {% for truck in trucks %}{% if not limit or loop.index <= limit %}{{ truck_card(truck, reveal=true, delay=(loop.index0 % 3) + 1, priority=(priority_first and loop.index == 1)) }}{% endif %}{% endfor %}
+</div>
+{% endmacro %}

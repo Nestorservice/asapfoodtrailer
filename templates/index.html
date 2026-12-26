@@ -1,668 +1,346 @@
 {% extends "base.html" %}
+{% from "partials/macros.html" import truck_card, truck_grid, money, category_label, status_label with context %}
 
 {% block head_preload %}
-<!-- LCP : préchargement prioritaire WebP de l'image héro (optimisation LCP < 2,5s) -->
 <link rel="preload" as="image" href="/assets/img/hero/truck1.webp" type="image/webp" fetchpriority="high">
 {% endblock %}
 
 {% block head_extra %}
 <script type="application/ld+json">{{ business_jsonld | safe }}</script>
-<style>
-    .hero2-area {
-        position: relative;
-        overflow: hidden;
-    }
-
-    .hero2-area .swiper-slide {
-        min-height: 100vh;
-        display: flex;
-        align-items: center;
-    }
-
-    .hero2-area .main-bg-image {
-        position: absolute;
-        inset: 0;
-        z-index: 0;
-    }
-
-    .hero2-area .main-bg-image img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-    }
-
-    .hero2-area .main-bg-image::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(135deg, rgba(10, 10, 10, 0.85) 0%, rgba(10, 10, 10, 0.4) 60%, rgba(255, 107, 0, 0.15) 100%);
-    }
-
-    .hero2-content {
-        position: relative;
-        z-index: 2;
-        padding: 160px 0 120px;
-    }
-
-    .hero2-heading span.sub-title {
-        display: inline-block;
-        color: #ff6b00;
-        font-weight: 700;
-        font-size: 0.95rem;
-        letter-spacing: 2px;
-        text-transform: uppercase;
-        margin-bottom: 16px;
-    }
-
-    .hero2-heading h1,
-    .hero2-heading h2,
-    .hero2-heading h3,
-    .hero2-heading .hero-slide-heading {
-        color: #fff;
-        font-family: 'Outfit', sans-serif;
-        font-weight: 900;
-        font-size: clamp(2.5rem, 5vw, 4rem);
-        line-height: 1.1;
-        margin-bottom: 20px;
-    }
-
-    .hero2-heading p {
-        color: rgba(255, 255, 255, 0.8);
-        font-size: 1.1rem;
-        max-width: 520px;
-        line-height: 1.7;
-    }
-
-    .hero2-slider-btns {
-        position: absolute;
-        bottom: 40px;
-        right: 60px;
-        z-index: 10;
-        display: flex;
-        gap: 12px;
-    }
-
-    .hero2-slider-btns button {
-        width: 50px;
-        height: 50px;
-        border-radius: 50%;
-        border: 2px solid rgba(255, 255, 255, 0.3);
-        background: transparent;
-        color: #fff;
-        cursor: pointer;
-        transition: all 0.3s;
-    }
-
-    .hero2-slider-btns button:hover {
-        background: #ff6b00;
-        border-color: #ff6b00;
-    }
-
-    /* Ensure hero buttons are clickable above overlay */
-    .hero2-content .button a {
-        position: relative;
-        z-index: 5;
-        pointer-events: auto;
-    }
-
-    .hero2-content .button {
-        position: relative;
-        z-index: 5;
-    }
-</style>
 {% endblock %}
 
 {% block content %}
 
-<!-- ═══ HERO SECTION ═══ -->
-<div class="hero2-area _relative">
-    <div class="swiper hero-swiper _relative">
-        <div class="swiper-wrapper">
-            <div class="swiper-slide">
-                <div class="main-bg-image">
-                    <picture>
-                        <source type="image/webp" srcset="/assets/img/hero/truck1.webp">
-                        <img src="/assets/img/hero/truck1.jpeg" alt="ASAP Food Trucks — food truck personnalisé en service"
-                            width="960" height="720" loading="eager" fetchpriority="high" decoding="async"
-                            style="width:100%;height:100%;object-fit:cover;">
-                    </picture>
-                </div>
-                <div class="hero2-content">
-                    <div class="container">
-                        <div class="row align-items-center">
-                            <div class="col-lg-7">
-                                <div class="hero2-heading" data-aos="fade-up" data-aos-duration="800">
-                                    <span class="sub-title">ASAP Food Trucks — Premium Food Trucks &amp; Food Trailers</span>
-                                    <h1>Launch Your Mobile Food Business Today</h1>
-                                    <p class="mt-16">Industry-leading selection of new, used, and custom-built food
-                                        trucks and trailers. Built for entrepreneurs who demand quality.</p>
-                                    <div class="button mt-30 d-flex gap-3 flex-wrap">
-                                        <a class="theme-btn1" href="/catalog"><span class="text">Browse Inventory
-                                            </span><span class="arrow-all"><span class="arrow1"><i
-                                                        class="bi bi-arrow-right"></i></span><span class="arrow2"><i
-                                                        class="bi bi-arrow-right"></i></span></span></a>
-                                        <a class="theme-btn1 btn-outline" href="/contact"
-                                            style="background:transparent!important;border:2px solid rgba(255,255,255,.4)!important;"><span
-                                                class="text">Get a Quote </span><span class="arrow-all"><span
-                                                    class="arrow1"><i class="bi bi-arrow-right"></i></span><span
-                                                    class="arrow2"><i class="bi bi-arrow-right"></i></span></span></a>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+<!-- ═══ HERO ═══ -->
+<section class="hero" aria-labelledby="heroTitle">
+    <div class="container hero__grid">
+        <div class="hero__copy">
+            <span class="eyebrow eyebrow--light">Food trucks &amp; trailers — Houston, TX</span>
+            <h1 class="hero__title" id="heroTitle">
+                The kitchen that<br>goes where the<br><em>crowd is.</em>
+            </h1>
+            <p class="hero__desc">
+                New, pre-owned and fully custom mobile kitchens — specced around your menu,
+                built to pass inspection, and delivered ready to serve.
+            </p>
+            <div class="hero__actions">
+                <a class="btn btn--primary btn--lg" href="/catalog" data-track="hero_inventory">
+                    <span>Explore inventory</span>
+                    <span class="btn__icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                    </span>
+                </a>
+                <a class="btn btn--outline-light btn--lg" href="/contact" data-track="hero_quote">
+                    <span>Build yours</span>
+                    <span class="btn__icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                    </span>
+                </a>
             </div>
-            <div class="swiper-slide">
-                <div class="main-bg-image">
-                    <picture>
-                        <source type="image/webp" srcset="/assets/img/hero/truck2.webp">
-                        <img src="/assets/img/hero/truck2.jpeg" alt="ASAP Food Trucks — remorque alimentaire sur mesure"
-                            width="720" height="720" loading="lazy" decoding="async"
-                            style="width:100%;height:100%;object-fit:cover;">
-                    </picture>
+            <div class="hero__meta">
+                <div class="hero__meta-item">
+                    <span class="hero__meta-value">{{ fleet_stats.available }}</span>
+                    <span class="hero__meta-label">Ready to go</span>
                 </div>
-                <div class="hero2-content">
-                    <div class="container">
-                        <div class="row align-items-center">
-                            <div class="col-lg-7">
-                                <div class="hero2-heading" data-aos="fade-up" data-aos-duration="800">
-                                    <span class="sub-title">Custom Built to Your Vision</span>
-                                    <p class="hero-slide-heading">Your Dream Kitchen On Wheels</p>
-                                    <p class="mt-16">From concept to delivery, we build custom food trucks tailored
-                                        exactly to your menu, workflow, and brand identity.</p>
-                                    <div class="button mt-30">
-                                        <a class="theme-btn1" href="/contact"><span class="text">Request a Callback
-                                            </span><span class="arrow-all"><span class="arrow1"><i
-                                                        class="bi bi-arrow-right"></i></span><span class="arrow2"><i
-                                                        class="bi bi-arrow-right"></i></span></span></a>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                <div class="hero__meta-item">
+                    <span class="hero__meta-value">{{ fleet_stats.total }}</span>
+                    <span class="hero__meta-label">In the fleet</span>
                 </div>
-            </div>
-            <div class="swiper-slide">
-                <div class="main-bg-image">
-                    <picture>
-                        <source type="image/webp" srcset="/assets/img/hero/truck3.webp">
-                        <img src="/assets/img/hero/truck3.jpeg" alt="ASAP Food Trucks — cuisine mobile à louer"
-                            width="1080" height="1080" loading="lazy" decoding="async"
-                            style="width:100%;height:100%;object-fit:cover;">
-                    </picture>
-                </div>
-                <div class="hero2-content">
-                    <div class="container">
-                        <div class="row align-items-center">
-                            <div class="col-lg-7">
-                                <div class="hero2-heading" data-aos="fade-up" data-aos-duration="800">
-                                    <span class="sub-title">Flexible Leasing Available</span>
-                                    <p class="hero-slide-heading">Start Serving Without the Big Investment</p>
-                                    <p class="mt-16">Affordable rental and lease-to-own options so you can start your
-                                        food business with minimal upfront cost.</p>
-                                    <div class="button mt-30">
-                                        <a class="theme-btn1" href="/catalog?usage=rent"><span class="text">Explore
-                                                Rentals </span><span class="arrow-all"><span class="arrow1"><i
-                                                        class="bi bi-arrow-right"></i></span><span class="arrow2"><i
-                                                        class="bi bi-arrow-right"></i></span></span></a>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                <div class="hero__meta-item">
+                    <span class="hero__meta-value">Nationwide</span>
+                    <span class="hero__meta-label">Delivery</span>
                 </div>
             </div>
         </div>
-    </div>
-    <div class="hero2-slider-btns">
-        <button class="hero-prev" aria-label="Previous slide"><i class="bi bi-chevron-left"></i></button>
-        <button class="hero-next" aria-label="Next slide"><i class="bi bi-chevron-right"></i></button>
-    </div>
-</div>
 
-<!-- ═══ FLEET STATS COUNTERS ═══ -->
-<div class="counters2 bg-cover" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);">
-    <div class="container">
-        <div class="row">
-            <div class="col-lg-3 col-md-6">
-                <div data-aos="zoom-out" data-aos-duration="800">
-                    <div class="counters2-box">
-                        <div class="icon"><i class="bi bi-truck" style="font-size:2.4rem;color:#ff6b00;"></i></div>
-                        <div class="text">
-                            <div class="counter-val"><span class="counter" data-count="{{ fleet_stats.total | default(50) }}">0</span>+</div>
-                            <p>Vehicles in Fleet</p>
+        <div class="hero__visual">
+            <div class="hero-slider" id="heroSlider" aria-roledescription="carousel" aria-label="ASAP food trucks">
+                <span class="hero__badge">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.4" aria-hidden="true">
+                        <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                    Built to serve
+                </span>
+
+                <div class="hero-slide is-active" aria-hidden="false">
+                    <picture>
+                        <source type="image/webp"
+                            srcset="/assets/img/hero/truck1-480.webp 480w, /assets/img/hero/truck1.webp 960w"
+                            sizes="(max-width: 760px) 100vw, 50vw">
+                        <img src="/assets/img/hero/truck1.jpeg"
+                            srcset="/assets/img/hero/truck1-480.jpeg 480w, /assets/img/hero/truck1.jpeg 960w"
+                            sizes="(max-width: 760px) 100vw, 50vw" alt="ASAP custom food truck in service"
+                            width="960" height="720" fetchpriority="high" decoding="async">
+                    </picture>
+                    <div class="hero-slide__info">
+                        <div>
+                            <span class="hero-slide__kicker">Custom builds</span>
+                            <p class="hero-slide__name">Your menu, engineered in.</p>
                         </div>
                     </div>
                 </div>
-            </div>
-            <div class="col-lg-3 col-md-6">
-                <div data-aos="zoom-out" data-aos-duration="1000">
-                    <div class="counters2-box">
-                        <div class="icon"><i class="bi bi-check-circle" style="font-size:2.4rem;color:#ff6b00;"></i>
-                        </div>
-                        <div class="text">
-                            <div class="counter-val"><span class="counter" data-count="{{ fleet_stats.available | default(30) }}">0</span></div>
-                            <p>Ready to Ship</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6">
-                <div data-aos="zoom-out" data-aos-duration="1200">
-                    <div class="counters2-box">
-                        <div class="icon"><i class="bi bi-people" style="font-size:2.4rem;color:#ff6b00;"></i></div>
-                        <div class="text">
-                            <div class="counter-val"><span class="counter" data-count="500">0</span>+</div>
-                            <p>Happy Clients</p>
+
+                <div class="hero-slide" aria-hidden="true">
+                    <picture>
+                        <source type="image/webp"
+                            srcset="/assets/img/hero/truck2-480.webp 480w, /assets/img/hero/truck2.webp 720w"
+                            sizes="(max-width: 760px) 100vw, 50vw">
+                        <img src="/assets/img/hero/truck2.jpeg"
+                            srcset="/assets/img/hero/truck2-480.jpeg 480w, /assets/img/hero/truck2.jpeg 720w"
+                            sizes="(max-width: 760px) 100vw, 50vw" alt="ASAP food trailer with service window"
+                            width="720" height="720" loading="lazy" decoding="async">
+                    </picture>
+                    <div class="hero-slide__info">
+                        <div>
+                            <span class="hero-slide__kicker">Trailers</span>
+                            <p class="hero-slide__name">More space. Same mobility.</p>
                         </div>
                     </div>
                 </div>
-            </div>
-            <div class="col-lg-3 col-md-6">
-                <div data-aos="zoom-out" data-aos-duration="800">
-                    <div class="counters2-box">
-                        <div class="icon"><i class="bi bi-headset" style="font-size:2.4rem;color:#ff6b00;"></i></div>
-                        <div class="text">
-                            <div class="counter-val">24/7</div>
-                            <p>Customer Support</p>
+
+                <div class="hero-slide" aria-hidden="true">
+                    <picture>
+                        <source type="image/webp"
+                            srcset="/assets/img/hero/truck3-480.webp 480w, /assets/img/hero/truck3.webp 1080w"
+                            sizes="(max-width: 760px) 100vw, 50vw">
+                        <img src="/assets/img/hero/truck3.jpeg"
+                            srcset="/assets/img/hero/truck3-480.jpeg 480w, /assets/img/hero/truck3.jpeg 1080w"
+                            sizes="(max-width: 760px) 100vw, 50vw" alt="ASAP mobile kitchen ready for rental"
+                            width="1080" height="1080" loading="lazy" decoding="async">
+                    </picture>
+                    <div class="hero-slide__info">
+                        <div>
+                            <span class="hero-slide__kicker">Rentals</span>
+                            <p class="hero-slide__name">Start serving sooner.</p>
                         </div>
                     </div>
+                </div>
+
+                <div class="hero-slider__nav" role="tablist" aria-label="Choose a slide">
+                    <button class="hero-slider__dot is-active" type="button" data-slide-to="0" role="tab"
+                        aria-selected="true" aria-label="Slide 1"></button>
+                    <button class="hero-slider__dot" type="button" data-slide-to="1" role="tab" aria-selected="false"
+                        aria-label="Slide 2"></button>
+                    <button class="hero-slider__dot" type="button" data-slide-to="2" role="tab"
+                        aria-selected="false" aria-label="Slide 3"></button>
                 </div>
             </div>
         </div>
     </div>
-</div>
+</section>
+
+<!-- ═══ STATS STRIP ═══ -->
+<section class="stats-strip" aria-label="Fleet at a glance">
+    <div class="container stats-strip__grid">
+        <div class="stat">
+            <span class="stat__value">{{ fleet_stats.available }}</span>
+            <span class="stat__label">Available now</span>
+        </div>
+        <div class="stat">
+            <span class="stat__value">{{ fleet_stats.total }}</span>
+            <span class="stat__label">Units in inventory</span>
+        </div>
+        <div class="stat">
+            <span class="stat__value">{{ category_counts.truck }}</span>
+            <span class="stat__label">Food trucks</span>
+        </div>
+        <div class="stat">
+            <span class="stat__value">{{ category_counts.trailer }}</span>
+            <span class="stat__label">Food trailers</span>
+        </div>
+    </div>
+</section>
+
+<!-- ═══ CATEGORIES ═══ -->
+<section class="section" aria-labelledby="categoriesTitle">
+    <div class="container">
+        <div class="section-head" data-reveal>
+            <div class="section-head__text">
+                <span class="eyebrow">Start here</span>
+                <h2 class="section-title" id="categoriesTitle">Pick your <em>platform.</em></h2>
+                <p class="section-desc">
+                    A truck follows the crowd. A trailer gives you more kitchen for the money.
+                    Both are built to the same standard.
+                </p>
+            </div>
+            <a class="section-link" href="/catalog">All inventory
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+            </a>
+        </div>
+
+        <div class="category-grid">
+            <a class="category-card" href="/food-trucks" data-reveal>
+                <img src="/assets/img/hero/truck1.webp" alt="ASAP food truck" width="960" height="720"
+                    loading="lazy" decoding="async">
+                <div class="category-card__body">
+                    <div>
+                        <h3 class="category-card__title">Food trucks</h3>
+                        <span class="category-card__meta">Self-propelled · street-ready</span>
+                    </div>
+                    <span class="category-card__count">{{ category_counts.truck }}</span>
+                </div>
+            </a>
+            <a class="category-card" href="/food-trailers" data-reveal data-delay="1">
+                <img src="/assets/img/hero/truck2.webp" alt="ASAP food trailer" width="720" height="720"
+                    loading="lazy" decoding="async">
+                <div class="category-card__body">
+                    <div>
+                        <h3 class="category-card__title">Food trailers</h3>
+                        <span class="category-card__meta">More kitchen · tow and go</span>
+                    </div>
+                    <span class="category-card__count">{{ category_counts.trailer }}</span>
+                </div>
+            </a>
+        </div>
+    </div>
+</section>
 
 <!-- ═══ FEATURED INVENTORY ═══ -->
-<div class="solutions2 sp bg-cover">
+<section class="section section--cream" aria-labelledby="featuredTitle">
     <div class="container">
-        <div class="row">
-            <div class="col-lg-6 m-auto text-center">
-                <div class="heading1 text-center">
-                    <span class="sub-title2" data-aos="fade-left" data-aos-duration="900">Our Fleet</span>
-                    <h2 data-aos="fade-left" data-aos-duration="1200">Featured Inventory</h2>
-                </div>
+        <div class="section-head" data-reveal>
+            <div class="section-head__text">
+                <span class="eyebrow">Ready to serve</span>
+                <h2 class="section-title" id="featuredTitle">On the lot <em>right now.</em></h2>
+                <p class="section-desc">Every unit is inspected, photographed and priced. No surprises at pickup.</p>
             </div>
-        </div>
-        <div class="row mt-30">
-            {% for truck in featured_trucks[:6] %}
-            <div class="col-lg-4 col-md-6">
-                <div class="asap-truck-card mt-30" data-aos="fade-up" data-aos-duration="{{ 800 + loop.index0 * 200 }}">
-                    <div class="truck-card-image">
-                        {% if truck.images and truck.images|length > 0 %}
-                        {% set img_src = truck.images[0] %}
-                        {% if 'res.cloudinary.com' in img_src and '/image/upload/' in img_src and '/upload/f_' not in img_src %}
-                            {% set img_webp = img_src | replace('/image/upload/', '/image/upload/f_webp,q_auto,w_600,c_limit/') %}
-                        {% else %}
-                            {% set img_webp = img_src %}
-                        {% endif %}
-                        <picture>
-                            <source type="image/webp" srcset="{{ img_webp }}">
-                            <img src="{{ img_src }}"
-                                alt="{{ truck.title }} — {{ truck.category | replace('-',' ') }} {% if truck.condition == 'new' %}neuf{% elif truck.condition == 'used' %}occasion{% else %}sur mesure{% endif %} ASAP Food Trucks"
-                                width="600" height="450" loading="lazy" decoding="async">
-                        </picture>
-                        {% else %}
-                        <picture>
-                            <source type="image/webp" srcset="https://images.unsplash.com/photo-1565123409695-7b5ef63a2efb?w=600&q=70&fm=webp">
-                            <img src="https://images.unsplash.com/photo-1565123409695-7b5ef63a2efb?w=600&q=70"
-                                alt="{{ truck.title }} — photo d'illustration food truck"
-                                width="600" height="450" loading="lazy" decoding="async">
-                        </picture>
-                        {% endif %}
-                        <div class="truck-card-badges">
-                            {% if truck.condition == 'new' %}
-                            <span class="badge bg-success">New</span>
-                            {% elif truck.condition == 'used' %}
-                            <span class="badge bg-warning text-dark">Used</span>
-                            {% else %}
-                            <span class="badge" style="background:#ff6b00;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35);">Custom</span>
-                            {% endif %}
-                            {% if truck.featured %}
-                            <span class="badge bg-danger">Featured</span>
-                            {% endif %}
-                        </div>
-                    </div>
-                    <div class="truck-card-body">
-                        <h3><a href="/{{ truck.category }}/{{ truck.slug }}">{{ truck.title }}</a></h3>
-                        <p class="truck-card-desc">{{ truck.description[:100] }}...</p>
-                        <div class="truck-card-specs">
-                            <span><i class="bi bi-rulers"></i> {{ truck.specs.length | default('N/A') }}</span>
-                            <span><i class="bi bi-lightning"></i> {{ truck.specs.voltage | default('N/A') }}</span>
-                            <span><i class="bi bi-eye"></i> {{ truck.views | default(0) }} views</span>
-                        </div>
-                        <div class="truck-card-footer">
-                            <div class="truck-price">
-                                {% if truck.usage == 'rent' %}
-                                <span class="price">${{ "{:,.0f}".format(truck.price) }}</span><small>/mo</small>
-                                {% else %}
-                                <span class="price">${{ "{:,.0f}".format(truck.price) }}</span>
-                                {% endif %}
-                            </div>
-                            <a href="/{{ truck.category }}/{{ truck.slug }}" class="theme-btn1"
-                                style="padding:10px 20px;font-size:.85rem;"><span class="text">Details </span><span
-                                    class="arrow-all"><span class="arrow1"><i class="bi bi-arrow-right"></i></span><span
-                                        class="arrow2"><i class="bi bi-arrow-right"></i></span></span></a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-        <div class="text-center mt-50" data-aos="fade-up">
-            <a class="theme-btn1" href="/catalog"><span class="text">View Full Inventory </span><span
-                    class="arrow-all"><span class="arrow1"><i class="bi bi-arrow-right"></i></span><span
-                        class="arrow2"><i class="bi bi-arrow-right"></i></span></span></a>
-        </div>
-    </div>
-</div>
-
-<!-- ═══ WHY CHOOSE US ═══ -->
-<div class="delivery sp _relative z-2" style="background: #f8f9fa;">
-    <div class="container">
-        <div class="row">
-            <div class="col-lg-6 m-auto">
-                <div class="heading1 text-center">
-                    <span class="sub-title2" data-aos="fade-left" data-aos-duration="800">Why ASAP Food Trucks</span>
-                    <h2 id="how-we-deliver" data-aos="fade-left" data-aos-duration="1000">How We Deliver Excellence</h2>
-                </div>
-            </div>
-        </div>
-        <!-- Mobile/Tablet image (hidden on desktop) -->
-        <div class="d-lg-none text-center mb-4 mt-3">
-            <picture>
-            <source type="image/webp" srcset="/assets/img/deliver.webp">
-            <img src="/assets/img/deliver.jpeg" alt="Livraison de food truck par ASAP Food Trucks" loading="lazy" decoding="async"
-                width="360" height="270"
-                style="border-radius:16px;width:100%;max-width:360px;aspect-ratio:4/3;object-fit:cover;">
-            </picture>
-        </div>
-        <div class="row mt-30">
-            <div class="col-lg mt-30">
-                <div class="delivery1-item-box">
-                    <div class="number text-end mr-30"><span>01</span></div>
-                    <div class="box" data-aos="flip-right" data-aos-duration="800">
-                        <h3><a href="/catalog">Browse & Select</a></h3>
-                        <p class="mt-10">Explore our curated inventory of premium food trucks, trailers, and custom
-                            builds.</p>
-                    </div>
-                </div>
-                <div class="delivery1-item-box mt-40">
-                    <div class="box" data-aos="flip-right" data-aos-duration="800">
-                        <h3><a href="/contact">Customize & Configure</a></h3>
-                        <p class="mt-10">Work with our experts to tailor every detail to your menu, brand, and workflow.
-                        </p>
-                    </div>
-                    <div class="number text-end mr-30"><span>02</span></div>
-                </div>
-            </div>
-            <!-- Desktop center image (hidden on mobile) -->
-            <div class="col-lg-5 d-none d-lg-block">
-                <div class="delivery1-images mt-50 text-center">
-                    <div class="main-image">
-                        <picture>
-                        <source type="image/webp" srcset="/assets/img/deliver.webp">
-                        <img src="/assets/img/deliver.jpeg" alt="Livraison de food truck par ASAP Food Trucks" loading="lazy" decoding="async"
-                            width="720" height="960"
-                            style="border-radius:16px;max-width:100%;height:auto;">
-                    </picture>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg mt-30">
-                <div class="delivery1-item-box">
-                    <div class="number ml-30"><span>03</span></div>
-                    <div class="box" data-aos="flip-right" data-aos-duration="800">
-                        <h3><a href="/contact">Financing & Delivery</a></h3>
-                        <p class="mt-10">Flexible financing options and nationwide delivery to get you serving fast.</p>
-                    </div>
-                </div>
-                <div class="delivery1-item-box mt-40">
-                    <div class="box" data-aos="flip-right" data-aos-duration="800">
-                        <h3><a href="/contact">Launch & Support</a></h3>
-                        <p class="mt-10">Ongoing maintenance, warranty, and 24/7 support to keep you running.</p>
-                    </div>
-                    <div class="number ml-30"><span>04</span></div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- ═══ CTA SECTION ═══ -->
-<div class="cta1 bg-cover _relative"
-    style="background: linear-gradient(135deg, rgba(255,107,0,0.95), rgba(230,80,0,0.95)), url('https://images.unsplash.com/photo-1565123409695-7b5ef63a2efb?w=1200&q=50'); background-size: cover; background-position: center;">
-    <div class="container">
-        <div class="row align-items-center">
-            <div class="col-lg-6 text-center text-lg-start">
-                <div class="heading1" data-aos="fade-right" data-aos-duration="800">
-                    <h2 style="color:#fff;font-size:clamp(1.5rem,4vw,2.2rem);">Ready to Start Your Mobile Food Business?
-                    </h2>
-                    <p class="mt-16" style="color:rgba(255,255,255,0.9);font-size:clamp(0.9rem,2vw,1.1rem);">Get expert
-                        advice, custom
-                        quotes, and financing options. Our team is ready to help you find the perfect food truck or
-                        trailer.</p>
-                </div>
-            </div>
-            <div class="col-lg-6 mt-4 mt-lg-0">
-                <div
-                    class="d-flex gap-3 flex-column flex-sm-row flex-wrap justify-content-center justify-content-lg-end align-items-center">
-                    <a href="/contact"
-                        style="display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 28px;background:#1a1a2e;color:#fff;border-radius:8px;font-weight:700;font-size:1rem;text-decoration:none;transition:all .3s;box-shadow:0 4px 12px rgba(0,0,0,0.3);width:100%;max-width:280px;"
-                        data-aos="fade-left" data-aos-duration="800">
-                        <i class="bi bi-file-earmark-text" style="font-size:1.2rem;"></i> Get a Free Quote
-                    </a>
-                    <a href="https://wa.me/{{ business.whatsapp }}?text={{ 'Hi! I\'m interested in your food trucks. Can you send me more information?' | urlencode }}"
-                        target="_blank" rel="noopener"
-                        aria-label="Discuter sur WhatsApp"
-                        style="display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 28px;background:#25d366;color:#fff;border-radius:8px;font-weight:700;font-size:1rem;text-decoration:none;transition:all .3s;box-shadow:0 4px 12px rgba(0,0,0,0.2);width:100%;max-width:280px;"
-                        data-aos="fade-left" data-aos-duration="1000">
-                        <i class="bi bi-whatsapp" style="font-size:1.3rem;"></i> Chat on WhatsApp
-                    </a>
-                    <a href="tel:{{ business.phone }}"
-                        style="display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 28px;background:#ffffff;color:#0a0a0a;border:2px solid #ffffff;border-radius:8px;font-weight:700;font-size:1rem;text-decoration:none;transition:all .3s;width:100%;max-width:280px;"
-                        data-aos="fade-left" data-aos-duration="1200">
-                        <i class="bi bi-telephone"></i> {{ business.phone }}
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- ═══ TESTIMONIALS GALLERY ═══ -->
-{% set image_testimonials = testimonials | selectattr('image_url', 'defined') | list if testimonials else [] %}
-{% set text_testimonials = testimonials | rejectattr('image_url', 'defined') | list if testimonials else [] %}
-
-{% if image_testimonials|length > 0 or text_testimonials|length > 0 %}
-<div class="sp" style="background:#fff;" id="testimonials-section">
-    <div class="container">
-        <div class="row">
-            <div class="col-lg-6 m-auto text-center">
-                <div class="heading1 text-center">
-                    <span class="sub-title2" data-aos="fade-left" data-aos-duration="800">Testimonials</span>
-                    <h2 data-aos="fade-left" data-aos-duration="1000">What Our Clients Say</h2>
-                </div>
-            </div>
+            <a class="section-link" href="/catalog">View all
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+            </a>
         </div>
 
-        {% if image_testimonials|length > 0 %}
-        <!-- Image Gallery -->
-        <div class="row mt-40 g-3 justify-content-center">
-            {% for t in image_testimonials %}
-            <div class="col-lg-3 col-md-4 col-6" data-aos="fade-up" data-aos-duration="{{ 600 + loop.index0 * 150 }}">
-                <div class="testimonial-img-card" onclick="openTestimonialLightbox('{{ t.image_url }}')">
-                    {% set t_img = t.image_url %}
-                    {% if 'res.cloudinary.com' in t_img and '/image/upload/' in t_img and '/upload/f_' not in t_img %}
-                        {% set t_img = t_img | replace('/image/upload/', '/image/upload/f_webp,q_auto,w_400,c_limit/') %}
-                    {% endif %}
-                    <img src="{{ t_img }}" alt="Témoignage client ASAP Food Trucks" loading="lazy" decoding="async"
-                        width="300" height="200" style="width:100%;height:200px;object-fit:cover;"
-                        onerror="this.parentElement.style.display='none'">
-                    <div class="testimonial-img-overlay">
-                        <i class="bi bi-zoom-in"></i>
-                    </div>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-        {% endif %}
-
-        {% if text_testimonials|length > 0 %}
-        <!-- Text Testimonials -->
-        <div class="row mt-40">
-            {% for t in text_testimonials[:3] %}
-            <div class="col-lg-4 col-md-6">
-                <div class="asap-testimonial-card mt-30" data-aos="fade-up"
-                    data-aos-duration="{{ 800 + loop.index0 * 200 }}">
-                    <div class="testimonial-stars">
-                        {% for i in range(t.rating | default(5)) %}
-                        <i class="bi bi-star-fill" style="color:#ff6b00;"></i>
-                        {% endfor %}
-                    </div>
-                    <p class="testimonial-text">"{{ t.text }}"</p>
-                    <div class="testimonial-author">
-                        <div class="author-avatar"
-                            style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#ff6b00,#ff8c33);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:1.1rem;">
-                            {{ t.name[0] }}</div>
-                        <div class="author-info">
-                            <h4>{{ t.name }}</h4>
-                            <span>{{ t.role | default('Business Owner') }}</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            {% endfor %}
+        {% if featured_trucks %}
+        {{ truck_grid(featured_trucks) }}
+        {% else %}
+        <div class="empty-state" data-reveal>
+            <h2>Inventory is being updated</h2>
+            <p>New units land every week. Tell us what you are looking for and we will call you first.</p>
+            <a class="btn btn--primary" href="/contact">Talk to the team</a>
         </div>
         {% endif %}
     </div>
-</div>
+</section>
 
-<!-- Testimonial Image Styles -->
-<style>
-    .testimonial-img-card {
-        position: relative;
-        border-radius: 14px;
-        overflow: hidden;
-        cursor: pointer;
-        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
-        transition: transform .3s, box-shadow .3s;
-    }
+<!-- ═══ PROCESS ═══ -->
+<section class="section section--dark" aria-labelledby="processTitle">
+    <div class="container">
+        <div class="section-head" data-reveal>
+            <div class="section-head__text">
+                <span class="eyebrow eyebrow--light">How it works</span>
+                <h2 class="section-title" id="processTitle">Four steps from <em>idea</em> to service.</h2>
+            </div>
+            <a class="section-link" href="/contact" style="color:#fff">Start a build
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+            </a>
+        </div>
 
-    .testimonial-img-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
-    }
+        <div class="steps">
+            <div class="step" data-reveal>
+                <span class="step__num">STEP 01</span>
+                <h3 class="step__title">Tell us the menu</h3>
+                <p class="step__text">What you cook decides the equipment, the gas line and the layout. We start
+                    there.</p>
+            </div>
+            <div class="step" data-reveal data-delay="1">
+                <span class="step__num">STEP 02</span>
+                <h3 class="step__title">We spec it</h3>
+                <p class="step__text">A written layout, equipment list and fixed quote — before any metal is cut.</p>
+            </div>
+            <div class="step" data-reveal data-delay="2">
+                <span class="step__num">STEP 03</span>
+                <h3 class="step__title">We build it</h3>
+                <p class="step__text">Fabrication, plumbing, electrical and finishes, built to pass health
+                    inspection.</p>
+            </div>
+            <div class="step" data-reveal data-delay="3">
+                <span class="step__num">STEP 04</span>
+                <h3 class="step__title">You launch</h3>
+                <p class="step__text">Walkthrough, delivery and handover. The keys are yours and the kitchen is
+                    ready.</p>
+            </div>
+        </div>
+    </div>
+</section>
 
-    .testimonial-img-card img {
-        width: 100%;
-        height: 200px;
-        object-fit: cover;
-        display: block;
-        transition: transform .4s;
-    }
+<!-- ═══ TESTIMONIALS ═══ -->
+{% if testimonials %}
+<section class="section" aria-labelledby="reviewsTitle">
+    <div class="container">
+        <div class="section-head" data-reveal>
+            <div class="section-head__text">
+                <span class="eyebrow">From the field</span>
+                <h2 class="section-title" id="reviewsTitle">Operators, <em>in their own words.</em></h2>
+                <p class="section-desc">Real builds, real service windows, real lines out the door.</p>
+            </div>
+            <a class="section-link" href="/about">Our story
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+            </a>
+        </div>
 
-    .testimonial-img-card:hover img {
-        transform: scale(1.05);
-    }
-
-    .testimonial-img-overlay {
-        position: absolute;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.3);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        opacity: 0;
-        transition: opacity .3s;
-    }
-
-    .testimonial-img-overlay i {
-        font-size: 2rem;
-        color: #fff;
-    }
-
-    .testimonial-img-card:hover .testimonial-img-overlay {
-        opacity: 1;
-    }
-
-    /* Lightbox */
-    .testimonial-lightbox {
-        position: fixed;
-        inset: 0;
-        z-index: 9999;
-        background: rgba(0, 0, 0, 0.9);
-        display: none;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-    }
-
-    .testimonial-lightbox.active {
-        display: flex;
-    }
-
-    .testimonial-lightbox img {
-        max-width: 90vw;
-        max-height: 90vh;
-        border-radius: 12px;
-        box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
-    }
-
-    .testimonial-lightbox .close-btn {
-        position: absolute;
-        top: 20px;
-        right: 30px;
-        font-size: 2rem;
-        color: #fff;
-        cursor: pointer;
-        background: none;
-        border: none;
-    }
-</style>
-
-<!-- Lightbox -->
-<div class="testimonial-lightbox" id="testimonialLightbox" onclick="closeLightbox()">
-    <button class="close-btn"><i class="bi bi-x-lg"></i></button>
-    <img id="lightboxImg" src="" alt="Testimonial">
-</div>
-
-<script>
-    function openTestimonialLightbox(src) {
-        document.getElementById('lightboxImg').src = src;
-        document.getElementById('testimonialLightbox').classList.add('active');
-        document.body.style.overflow = 'hidden';
-    }
-    function closeLightbox() {
-        document.getElementById('testimonialLightbox').classList.remove('active');
-        document.body.style.overflow = '';
-    }
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') closeLightbox();
-    });
-</script>
+        <div class="masonry" data-reveal>
+            {% for tm in testimonials[:8] %}
+            {% if tm.image_url %}
+            <a class="masonry__item" href="{{ tm.image_url }}" data-lightbox="{{ tm.image_url }}">
+                <img src="{{ tm.image_url|optimize_cloudinary(600) }}" alt="{{ tm.title or 'ASAP customer photo' }}" width="400" height="300"
+                    loading="lazy" decoding="async">
+            </a>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+</section>
 {% endif %}
 
-{% endblock %}
+<!-- ═══ CTA ═══ -->
+<section class="cta-band">
+    <div class="container cta-band__inner">
+        <div data-reveal>
+            <span class="eyebrow" style="color:#0c0c0e">No pressure, no hard sell</span>
+            <h2 class="cta-band__title">Tell us what you want<br>to serve.</h2>
+            <p class="cta-band__desc">We will come back with options, a realistic budget and a timeline. Usually
+                within one business day.</p>
+        </div>
+        <div class="cta-band__actions" data-reveal data-delay="1">
+            <a class="btn btn--dark btn--lg" href="/contact" data-track="home_cta_quote">
+                <span>Request a quote</span>
+                <span class="btn__icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                </span>
+            </a>
+            <a class="btn btn--ghost btn--lg" href="tel:{{ business.phone }}">
+                <span>{{ business.phone }}</span>
+                <span class="btn__icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <path
+                            d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.8 2.1Z" />
+                    </svg>
+                </span>
+            </a>
+        </div>
+    </div>
+</section>
 
-{% block scripts_extra %}
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        // Hero slider
-        if (document.querySelector('.hero-swiper')) {
-            new Swiper('.hero-swiper', {
-                loop: true,
-                autoplay: { delay: 6000, disableOnInteraction: false },
-                speed: 1000,
-                effect: 'fade',
-                fadeEffect: { crossFade: true },
-                navigation: {
-                    nextEl: '.hero-next',
-                    prevEl: '.hero-prev',
-                },
-            });
-        }
-    });
-</script>
 {% endblock %}

@@ -1,0 +1,8 @@
+{
+  "siteUrl": "https://asapfoodtrucks.site",
+  "supabaseUrl": "https://gvgojrvsvukjbwfwdtck.supabase.co",
+  "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd2Z29qcnZzdnVramJ3ZndkdGNrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ3OTU3ODgsImV4cCI6MjA5MDM3MTc4OH0.vMdwx9INBXixeTEPICN7uOzewSVCf_7Cf3Y11LaJmeY",
+  "cloudinaryCloudName": "dkyxtm1ki",
+  "vapidPublicKey": "BC4zPyq-GNF_TuOhDSVrUTRtKjxDW_qDZENusKZ-0dJbjzbkmGQ1Jovorurzr2H-zdT9ECPf2qLHS1gU9capUuM",
+  "githubRepo": "Nestorservice/asapfoodtrailer"
+}

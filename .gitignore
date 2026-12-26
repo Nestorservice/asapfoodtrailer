@@ -14,6 +14,15 @@ env/
 
 # Environment
 .env
+.env.*
+!.env.example
+asapfoodtrailer.env
+*.env
+!.env.example
+
+# Secrets / backups
+backups/
+*.dump
 
 # IDE
 .vscode/
@@ -43,3 +52,12 @@ trim_seed.py
 # Gemini / Agent
 .gemini/
 .agent/
+
+# Security: never commit private keys or local logs
+ocean.pem
+*.pem
+local-server.log
+.playwright-mcp/
+
+# Supabase CLI local state
+supabase/.temp/

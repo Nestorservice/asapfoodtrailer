@@ -1,0 +1,13 @@
+<script>
+    window.ASAP_CONFIG = {
+        supabaseUrl: {{ supabase_url | tojson }},
+        supabaseAnonKey: {{ supabase_anon_key | tojson }},
+        functionsUrl: {{ (supabase_url ~ '/functions/v1') | tojson }},
+        cloudinaryCloudName: {{ cloudinary_cloud_name | tojson }},
+        vapidPublicKey: {{ vapid_public_key | tojson }},
+        siteUrl: {{ site_url | tojson }},
+        page: {{ (page_name | default('')) | tojson }},
+        business: {{ business | tojson }},
+        adminPublic: {{ 'true' if admin_public else 'false' }}
+    };
+</script>

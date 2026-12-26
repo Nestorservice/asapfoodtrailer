@@ -3,16 +3,16 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Dashboard — ASAP Admin</title>
-    <link rel="shortcut icon" href="/assets/img/logo/favicon.ico" type="image/x-icon">
-    <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/logo/favicon-32x32.png">
+    {% include "partials/admin_pwa.html" %}
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="/assets/css/admin.css">
+    <link rel="stylesheet" href="/assets/css/asap-admin.css?v=20261104">
     <style>
         .mini-stat {
             display: flex;
@@ -126,7 +126,7 @@
             <a href="/admin/settings" class="nav-item"><i class="bi bi-gear"></i> Settings</a>
             <div class="nav-divider"></div>
             <a href="/" class="nav-item"><i class="bi bi-globe"></i> View Website</a>
-            <a href="/admin" class="nav-item" style="color:#ff6b6b;"><i class="bi bi-box-arrow-left"></i> Sign Out</a>
+            <a href="/admin/logout" class="nav-item nav-item--logout"><i class="bi bi-box-arrow-left"></i> Sign Out</a>
         </nav>
     </aside>
     <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
@@ -153,9 +153,8 @@
                                 class="bi bi-truck"></i></div>
                         <div class="stat-info">
                             <span class="stat-label">Total Fleet</span>
-                            <h3 class="stat-number">{{ fleet_stats.total | default(0) }}</h3>
-                            <div class="mini-stat"><span class="up"><i class="bi bi-check-circle"></i> {{
-                                    fleet_stats.available | default(0) }} available</span></div>
+                            <h3 class="stat-number" id="statTotalFleet">—</h3>
+                            <div class="mini-stat"><span class="up"><i class="bi bi-check-circle"></i> <span id="statAvailable">—</span> available</span></div>
                         </div>
                     </div>
                 </div>
@@ -165,8 +164,7 @@
                                 class="bi bi-currency-dollar"></i></div>
                         <div class="stat-info">
                             <span class="stat-label">Fleet Value</span>
-                            {% set total_value = all_trucks | sum(attribute='price') if all_trucks else 0 %}
-                            <h3 class="stat-number">${{ "{:,.0f}".format(total_value) }}</h3>
+                            <h3 class="stat-number" id="statFleetValue">—</h3>
                             <div class="mini-stat"><span class="up"><i class="bi bi-graph-up-arrow"></i> Total inventory
                                     value</span></div>
                         </div>
@@ -178,8 +176,8 @@
                                 class="bi bi-eye"></i></div>
                         <div class="stat-info">
                             <span class="stat-label">Total Views</span>
-                            <h3 class="stat-number">{{ analytics.total_views | default(0) }}</h3>
-                            <div class="mini-stat"><span class="up"><i class="bi bi-graph-up-arrow"></i> Last 30
+                            <h3 class="stat-number" id="statTotalViews">—</h3>
+                            <div class="mini-stat"><span class="up"><i class="bi bi-graph-up-arrow"></i> Last <span id="statViewsDays">30</span>
                                     days</span></div>
                         </div>
                     </div>
@@ -190,11 +188,10 @@
                                 class="bi bi-person-plus"></i></div>
                         <div class="stat-info">
                             <span class="stat-label">Total Leads</span>
-                            <h3 class="stat-number">{{ recent_leads | length }}</h3>
+                            <h3 class="stat-number" id="statTotalLeads">—</h3>
                             <div class="mini-stat">
-                                {% set new_leads = recent_leads | selectattr('status', 'equalto', 'new') | list %}
-                                <span class="{{ 'up' if new_leads|length > 0 else '' }}">
-                                    <i class="bi bi-bell"></i> {{ new_leads|length }} new
+                                <span class="up">
+                                    <i class="bi bi-bell"></i> <span id="statNewLeads">0</span> new
                                 </span>
                             </div>
                         </div>
@@ -277,38 +274,28 @@
                         </div>
                         <div class="admin-card-body">
                             <div class="kpi-grid">
-                                {% set avg_price = (total_value / all_trucks|length) if all_trucks|length > 0 else 0 %}
                                 <div class="kpi-item">
-                                    <h4>${{ "{:,.0f}".format(avg_price) }}</h4>
+                                    <h4 id="kpiAvgPrice">—</h4>
                                     <small>Avg. Price</small>
                                 </div>
                                 <div class="kpi-item">
-                                    {% set total_views = all_trucks | sum(attribute='views') if all_trucks else 0 %}
-                                    <h4>{{ "{:,.0f}".format(total_views) }}</h4>
+                                    <h4 id="kpiTotalViews">—</h4>
                                     <small>Total Views</small>
                                 </div>
                                 <div class="kpi-item">
-                                    {% set avg_views = (total_views / all_trucks|length) if all_trucks|length > 0 else 0
-                                    %}
-                                    <h4>{{ "{:,.0f}".format(avg_views) }}</h4>
+                                    <h4 id="kpiAvgViews">—</h4>
                                     <small>Avg. Views/Unit</small>
                                 </div>
                                 <div class="kpi-item">
-                                    {% set new_count = all_trucks | selectattr('condition', 'equalto', 'new') | list |
-                                    length %}
-                                    <h4>{{ new_count }}</h4>
+                                    <h4 id="kpiNewCount">—</h4>
                                     <small>New Units</small>
                                 </div>
                                 <div class="kpi-item">
-                                    {% set used_count = all_trucks | selectattr('condition', 'equalto', 'used') | list |
-                                    length %}
-                                    <h4>{{ used_count }}</h4>
+                                    <h4 id="kpiUsedCount">—</h4>
                                     <small>Used Units</small>
                                 </div>
                                 <div class="kpi-item">
-                                    {% set rent_count = all_trucks | selectattr('usage', 'equalto', 'rent') | list |
-                                    length %}
-                                    <h4>{{ rent_count }}</h4>
+                                    <h4 id="kpiRentCount">—</h4>
                                     <small>For Rent</small>
                                 </div>
                             </div>
@@ -326,46 +313,7 @@
                             <h6><i class="bi bi-trophy"></i> Most Viewed Vehicles</h6>
                         </div>
                         <div class="admin-card-body p-0">
-                            {% if most_viewed and most_viewed|length > 0 %}
-                            <div class="table-responsive">
-                                <table class="table admin-table mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th>Vehicle</th>
-                                            <th>Views</th>
-                                            <th>Price</th>
-                                            <th>Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for t in most_viewed %}
-                                        <tr>
-                                            <td>
-                                                <div class="lead-row-vehicle">
-                                                    {% if t.images and t.images|length > 0 %}
-                                                    <img src="{{ t.images[0] }}" alt="">
-                                                    {% else %}
-                                                    <div class="no-img"><i class="bi bi-truck" style="color:#ccc;"></i>
-                                                    </div>
-                                                    {% endif %}
-                                                    <span style="font-weight:600;">{{ t.title[:30] }}</span>
-                                                </div>
-                                            </td>
-                                            <td><strong>{{ t.views | default(0) }}</strong></td>
-                                            <td>${{ "{:,.0f}".format(t.price) }}</td>
-                                            <td><span
-                                                    class="badge {{ 'bg-success' if t.status=='available' else 'bg-secondary' }}">{{
-                                                    t.status | capitalize }}</span></td>
-                                        </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                            {% else %}
-                            <div class="empty-state"><i class="bi bi-bar-chart"></i>
-                                <p>No data yet</p>
-                            </div>
-                            {% endif %}
+                            <div id="mostViewedWrap"><div class="empty-state"><i class="bi bi-hourglass-split"></i><p>Loading…</p></div></div>
                         </div>
                     </div>
                 </div>
@@ -379,68 +327,7 @@
                                 style="border-radius:8px;">View All</a>
                         </div>
                         <div class="admin-card-body p-0">
-                            {% if recent_leads and recent_leads|length > 0 %}
-                            <div class="table-responsive">
-                                <table class="table admin-table mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th>Client</th>
-                                            <th>Vehicle</th>
-                                            <th>Date</th>
-                                            <th>Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for l in recent_leads[:8] %}
-                                        {% set truck = trucks_by_id.get(l.truck_id, none) if l.truck_id else none %}
-                                        <tr>
-                                            <td>
-                                                <strong>{{ l.customer_name }}</strong>
-                                                <div style="font-size:.75rem;color:#999;">{{ l.email }}</div>
-                                            </td>
-                                            <td>
-                                                {% if truck %}
-                                                <div class="lead-row-vehicle">
-                                                    {% if truck.images and truck.images|length > 0 %}
-                                                    <img src="{{ truck.images[0] }}" alt="">
-                                                    {% else %}
-                                                    <div class="no-img"><i class="bi bi-truck" style="color:#ccc;"></i>
-                                                    </div>
-                                                    {% endif %}
-                                                    <span style="font-size:.8rem;">{{ truck.title[:25] }}</span>
-                                                </div>
-                                                {% else %}
-                                                <span style="color:#aaa;font-size:.8rem;">General inquiry</span>
-                                                {% endif %}
-                                            </td>
-                                            <td style="font-size:.8rem;">{{ l.created_at.strftime('%Y-%m-%d') if l.created_at is not string and l.created_at else (l.created_at[:10] if l.created_at else (l.date[:10] if l.date else '—')) }}</td>
-                                            <td>
-                                                {% set wa_msg = "Hello " ~ l.customer_name ~ "! 👋 Thank you for your
-                                                interest" %}
-                                                {% if truck %}
-                                                {% set wa_msg = wa_msg ~ " in our *" ~ truck.title ~ "* ($" ~
-                                                "{:,.0f}".format(truck.price) ~ "). " %}
-                                                {% else %}
-                                                {% set wa_msg = wa_msg ~ " in ASAP Food Trailer. " %}
-                                                {% endif %}
-                                                {% set wa_msg = wa_msg ~ "We'd love to help you find the perfect food
-                                                truck! How can we assist you?" %}
-                                                <a class="wa-btn"
-                                                    href="https://wa.me/{{ business.whatsapp }}?text={{ wa_msg | urlencode }}"
-                                                    target="_blank">
-                                                    <i class="bi bi-whatsapp"></i> Reply
-                                                </a>
-                                            </td>
-                                        </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                            {% else %}
-                            <div class="empty-state"><i class="bi bi-inbox"></i>
-                                <p>No leads yet</p>
-                            </div>
-                            {% endif %}
+                            <div id="recentLeadsWrap"><div class="empty-state"><i class="bi bi-hourglass-split"></i><p>Loading…</p></div></div>
                         </div>
                     </div>
                 </div>
@@ -507,9 +394,11 @@
             <span>Réglages</span>
         </a>
     </nav>
-    <script src="/assets/js/admin-global.js"></script>
-
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    {% include "partials/config.html" %}
+    <script src="/assets/js/vendor/supabase.min.js"></script>
+    <script src="/assets/js/asap-supabase.js?v=20261226"></script>
+    <script src="/assets/js/vendor/chart.umd.min.js"></script>
+    <script src="/assets/js/admin-global.js?v=20261226"></script>
     <style>
         .date-range-btn {
             padding: 3px 12px;
@@ -545,197 +434,195 @@
             document.getElementById('sidebarOverlay').classList.toggle('show');
         }
 
-        // ── Date Range Picker ──
         var currentDays = parseInt(new URLSearchParams(window.location.search).get('days') || '30');
-
-        // Highlight current button
+        if ([7, 30, 90].indexOf(currentDays) === -1) currentDays = 30;
         document.querySelectorAll('.date-range-btn').forEach(function (btn) {
             if (parseInt(btn.dataset.days) === currentDays) btn.classList.add('active');
         });
-
         function setDateRange(days) {
             window.location.href = '/admin/dashboard?days=' + days;
         }
 
-        // Chart defaults
-        Chart.defaults.font.family = "'Inter', sans-serif";
-        Chart.defaults.font.size = 12;
-
-        // ── Traffic Chart (uses analytics.daily_views = {labels: [], data: []}) ──
-        var trafficCtx = document.getElementById('trafficChart');
-        if (trafficCtx) {
-            var trafficRaw = {{ analytics.daily_views | tojson
-        }};
-        var tLabels = (trafficRaw && trafficRaw.labels) ? trafficRaw.labels : [];
-        var tData = (trafficRaw && trafficRaw.data) ? trafficRaw.data : [];
-
-        // Format date labels nicely
-        tLabels = tLabels.map(function (d) {
-            var parts = d.split('-');
-            return parts.length >= 3 ? parts[1] + '/' + parts[2] : d;
-        });
-
-        if (tData.reduce(function (a, b) { return a + b; }, 0) === 0) {
-            trafficCtx.parentNode.innerHTML = '<div class="no-data-msg"><i class="bi bi-bar-chart" style="margin-right:8px;"></i> No traffic data yet — views will appear here as visitors browse your site.</div>';
-        } else {
-            new Chart(trafficCtx, {
-                type: 'line',
-                data: {
-                    labels: tLabels,
-                    datasets: [{
-                        label: 'Page Views',
-                        data: tData,
-                        borderColor: '#ff6b00',
-                        backgroundColor: 'rgba(255,107,0,0.08)',
-                        tension: 0.4, fill: true, pointRadius: 4, borderWidth: 2.5,
-                        pointBackgroundColor: '#ff6b00'
-                    }]
-                },
-                options: {
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: {
-                        y: { beginAtZero: true, grid: { color: '#f0f0f0' } },
-                        x: { grid: { display: false } }
-                    }
-                }
-            });
+        function esc(v) {
+            return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
+        function fmtMoney(n) { return '$' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
+        function fmtNum(n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
+
+        function emptyBox(icon, text) {
+            var d = document.createElement('div');
+            d.className = 'empty-state';
+            d.innerHTML = '<i class="bi ' + icon + '"></i><p>' + text + '</p>';
+            return d;
         }
 
-        // ── Device Chart (uses analytics.devices = {labels: [], data: []}) ──
-        var deviceCtx = document.getElementById('deviceChart');
-        if (deviceCtx) {
-            var devRaw = {{ analytics.devices | tojson
-        }};
-        var dLabels = (devRaw && devRaw.labels) ? devRaw.labels : [];
-        var dValues = (devRaw && devRaw.data) ? devRaw.data : [];
-
-        // Capitalize labels
-        dLabels = dLabels.map(function (l) { return l.charAt(0).toUpperCase() + l.slice(1); });
-
-        if (dValues.length === 0 || dValues.reduce(function (a, b) { return a + b; }, 0) === 0) {
-            deviceCtx.parentNode.innerHTML = '<div class="no-data-msg"><i class="bi bi-phone" style="margin-right:8px;"></i> No device data yet</div>';
-        } else {
-            new Chart(deviceCtx, {
-                type: 'doughnut',
-                data: {
-                    labels: dLabels,
-                    datasets: [{ data: dValues, backgroundColor: ['#ff6b00', '#1a1a2e', '#198754', '#0d6efd'], borderWidth: 0 }]
-                },
-                options: {
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: { legend: { position: 'bottom', labels: { padding: 14, usePointStyle: true, pointStyle: 'circle' } } },
-                    cutout: '68%'
-                }
-            });
-        }
+        function makeChart(canvasId, config) {
+            var ctx = document.getElementById(canvasId);
+            if (!ctx) return;
+            if (window.Chart) window.Chart.getChart && window.Chart.getChart(ctx) && window.Chart.getChart(ctx).destroy();
+            new Chart(ctx, config);
         }
 
-        // ── Leads Funnel ──
-        var funnelCtx = document.getElementById('funnelChart');
-        if (funnelCtx) {
-            var leads = {{ recent_leads | tojson
-        }};
-        var statusCounts = { new: 0, contacted: 0, converted: 0 };
-        leads.forEach(function (l) { var s = l.status || 'new'; if (statusCounts[s] !== undefined) statusCounts[s]++; });
-        new Chart(funnelCtx, {
-            type: 'bar',
-            data: {
-                labels: ['New', 'Contacted', 'Converted'],
-                datasets: [{
-                    data: [statusCounts.new, statusCounts.contacted, statusCounts.converted],
-                    backgroundColor: ['#ffc107', '#0d6efd', '#198754'],
-                    borderRadius: 8, borderSkipped: false
-                }]
-            },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true, grid: { color: '#f0f0f0' } }, x: { grid: { display: false } } }
+        window.AdminGlobal.ready.then(loadDashboard).catch(function () { });
+
+        async function loadDashboard() {
+            var sb = window.AdminGlobal.sb;
+            var statsRes = await sb.rpc('dashboard_stats', { p_days: currentDays });
+            if (statsRes.error) throw statsRes.error;
+            var stats = statsRes.data || {};
+            var trucksRes = await sb.from('trucks').select('*');
+            var trucks = trucksRes.data || [];
+            var leadsStatusRes = await sb.from('leads').select('status');
+            var allLeads = leadsStatusRes.data || [];
+
+            var fleet = stats.fleet_stats || {};
+            var analytics = stats.analytics || {};
+            var daily = analytics.daily_views || { labels: [], data: [] };
+            var devices = analytics.devices || { labels: [], data: [] };
+            var sources = analytics.sources || { labels: [], data: [] };
+            var mostViewed = stats.most_viewed || [];
+            var recentLeads = stats.recent_leads || [];
+
+            document.getElementById('statTotalFleet').textContent = fleet.total || 0;
+            document.getElementById('statAvailable').textContent = fleet.available || 0;
+            document.getElementById('statFleetValue').textContent = fmtMoney(fleet.fleet_value || 0);
+            document.getElementById('statTotalViews').textContent = fmtNum(analytics.total_views || 0);
+            document.getElementById('statViewsDays').textContent = currentDays;
+            document.getElementById('statTotalLeads').textContent = stats.total_leads || 0;
+            document.getElementById('statNewLeads').textContent = stats.new_leads || 0;
+
+            var totalValue = trucks.reduce(function (a, t) { return a + Number(t.price || 0); }, 0);
+            var totalTruckViews = trucks.reduce(function (a, t) { return a + Number(t.views || 0); }, 0);
+            document.getElementById('kpiAvgPrice').textContent = fmtMoney(trucks.length ? totalValue / trucks.length : 0);
+            document.getElementById('kpiTotalViews').textContent = fmtNum(totalTruckViews);
+            document.getElementById('kpiAvgViews').textContent = fmtNum(trucks.length ? totalTruckViews / trucks.length : 0);
+            document.getElementById('kpiNewCount').textContent = trucks.filter(function (t) { return t.condition === 'new'; }).length;
+            document.getElementById('kpiUsedCount').textContent = trucks.filter(function (t) { return t.condition === 'used'; }).length;
+            document.getElementById('kpiRentCount').textContent = trucks.filter(function (t) { return t.usage === 'rent'; }).length;
+
+            // ── Most viewed ──
+            var mv = document.getElementById('mostViewedWrap');
+            if (mostViewed.length) {
+                mv.innerHTML = '<div class="table-responsive"><table class="table admin-table mb-0"><thead><tr><th>Vehicle</th><th>Views</th><th>Price</th><th>Status</th></tr></thead><tbody>' +
+                    mostViewed.map(function (t) {
+                        var img = (t.images && t.images.length) ? '<img src="' + esc(t.images[0]) + '" alt="">' : '<div class="no-img"><i class="bi bi-truck" style="color:#ccc;"></i></div>';
+                        return '<tr><td><div class="lead-row-vehicle">' + img + '<span style="font-weight:600;">' + esc(String(t.title || '').slice(0, 30)) + '</span></div></td>' +
+                            '<td><strong>' + (t.views || 0) + '</strong></td><td>' + fmtMoney(t.price) + '</td>' +
+                            '<td><span class="badge ' + (t.status === 'available' ? 'bg-success' : 'bg-secondary') + '">' + esc(String(t.status || '').charAt(0).toUpperCase() + String(t.status || '').slice(1)) + '</span></td></tr>';
+                    }).join('') + '</tbody></table></div>';
+            } else {
+                mv.innerHTML = '<div class="empty-state"><i class="bi bi-bar-chart"></i><p>No data yet</p></div>';
             }
-        });
-        }
 
-        // ── Category Breakdown ──
-        var categoryCtx = document.getElementById('categoryChart');
-        if (categoryCtx) {
-            var trucks = {{ all_trucks | tojson
-        }};
-        var catCounts = {};
-        trucks.forEach(function (t) { var c = t.category || 'other'; catCounts[c] = (catCounts[c] || 0) + 1; });
-        new Chart(categoryCtx, {
-            type: 'doughnut',
-            data: {
-                labels: Object.keys(catCounts).map(function (k) { return k.charAt(0).toUpperCase() + k.slice(1); }),
-                datasets: [{ data: Object.values(catCounts), backgroundColor: ['#ff6b00', '#1a1a2e', '#0d6efd', '#198754'], borderWidth: 0 }]
-            },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { position: 'bottom', labels: { padding: 14, usePointStyle: true, pointStyle: 'circle' } } },
-                cutout: '60%'
+            // ── Recent leads ──
+            var rl = document.getElementById('recentLeadsWrap');
+            if (recentLeads.length) {
+                var byId = {};
+                trucks.forEach(function (t) { byId[t.id] = t; });
+                var waNumber = (window.ASAP_CONFIG && ASAP_CONFIG.business && ASAP_CONFIG.business.whatsapp) || '';
+                rl.innerHTML = '<div class="table-responsive"><table class="table admin-table mb-0"><thead><tr><th>Client</th><th>Vehicle</th><th>Date</th><th>Action</th></tr></thead><tbody>' +
+                    recentLeads.slice(0, 8).map(function (l) {
+                        var truck = l.truck_id ? byId[l.truck_id] : null;
+                        var vehicle = truck
+                            ? '<div class="lead-row-vehicle">' + ((truck.images && truck.images.length) ? '<img src="' + esc(truck.images[0]) + '" alt="">' : '<div class="no-img"><i class="bi bi-truck" style="color:#ccc;"></i></div>') + '<span style="font-size:.8rem;">' + esc(String(truck.title || '').slice(0, 25)) + '</span></div>'
+                            : '<span style="color:#aaa;font-size:.8rem;">General inquiry</span>';
+                        var waMsg = 'Hello ' + (l.name || '') + '! 👋 Thank you for your interest' + (truck ? ' in our *' + truck.title + '* ($' + fmtNum(truck.price) + '). ' : ' in ASAP Food Trailer. ') + "We'd love to help you find the perfect food truck! How can we assist you?";
+                        var dateStr = String(l.created_at || l.date || '').slice(0, 10) || '—';
+                        return '<tr><td><strong>' + esc(l.name || '—') + '</strong><div style="font-size:.75rem;color:#999;">' + esc(l.email || '') + '</div></td>' +
+                            '<td>' + vehicle + '</td><td style="font-size:.8rem;white-space:nowrap;">' + esc(dateStr) + '</td>' +
+                            '<td><a class="wa-btn" href="https://wa.me/' + esc(waNumber) + '?text=' + encodeURIComponent(waMsg) + '" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Reply</a></td></tr>';
+                    }).join('') + '</tbody></table></div>';
+            } else {
+                rl.innerHTML = '<div class="empty-state"><i class="bi bi-inbox"></i><p>No leads yet</p></div>';
             }
-        });
-        }
 
-        // ── Traffic Sources (uses analytics.sources = {labels: [], data: []}) ──
-        var sourcesCtx = document.getElementById('sourcesChart');
-        if (sourcesCtx) {
-            var srcRaw = {{ analytics.sources | tojson
-        }};
-        var sLabels = (srcRaw && srcRaw.labels) ? srcRaw.labels : [];
-        var sValues = (srcRaw && srcRaw.data) ? srcRaw.data : [];
+            if (!window.Chart) return;
+            Chart.defaults.font.family = "'Inter', sans-serif";
+            Chart.defaults.font.size = 12;
 
-        sLabels = sLabels.map(function (s) { return s.charAt(0).toUpperCase() + s.slice(1); });
-
-        if (sValues.length === 0 || sValues.reduce(function (a, b) { return a + b; }, 0) === 0) {
-            sourcesCtx.parentNode.innerHTML = '<div class="no-data-msg"><i class="bi bi-megaphone" style="margin-right:8px;"></i> No source data yet</div>';
-        } else {
-            new Chart(sourcesCtx, {
-                type: 'bar',
-                data: {
-                    labels: sLabels,
-                    datasets: [{
-                        label: 'Visits',
-                        data: sValues,
-                        backgroundColor: ['#ff6b00', '#0d6efd', '#e91e63', '#198754'],
-                        borderRadius: 8, borderSkipped: false
-                    }]
-                },
-                options: {
-                    responsive: true, maintainAspectRatio: false,
-                    indexAxis: 'y',
-                    plugins: { legend: { display: false } },
-                    scales: { x: { beginAtZero: true, grid: { color: '#f0f0f0' } }, y: { grid: { display: false } } }
+            // ── Traffic ──
+            var tLabels = (daily.labels || []).map(function (d) { var p = String(d).split('-'); return p.length >= 3 ? p[1] + '/' + p[2] : d; });
+            var tData = daily.data || [];
+            var trafficCtx = document.getElementById('trafficChart');
+            if (trafficCtx) {
+                if (!tData.reduce(function (a, b) { return a + b; }, 0)) {
+                    trafficCtx.parentNode.innerHTML = '<div class="no-data-msg"><i class="bi bi-bar-chart" style="margin-right:8px;"></i> No traffic data yet — views will appear here as visitors browse your site.</div>';
+                } else {
+                    makeChart('trafficChart', {
+                        type: 'line',
+                        data: { labels: tLabels, datasets: [{ label: 'Page Views', data: tData, borderColor: '#ff6b00', backgroundColor: 'rgba(255,107,0,0.08)', tension: 0.4, fill: true, pointRadius: 4, borderWidth: 2.5, pointBackgroundColor: '#ff6b00' }] },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#f0f0f0' } }, x: { grid: { display: false } } } }
+                    });
                 }
-            });
-        }
-        }
+            }
 
-        // ── Condition Breakdown ──
-        var conditionCtx = document.getElementById('conditionChart');
-        if (conditionCtx) {
-            var condCounts = {};
-            trucks.forEach(function (t) { var c = t.condition || 'other'; condCounts[c] = (condCounts[c] || 0) + 1; });
-            var usageCounts = {};
-            trucks.forEach(function (t) { var u = t.usage || 'sale'; usageCounts[u] = (usageCounts[u] || 0) + 1; });
-            new Chart(conditionCtx, {
-                type: 'bar',
-                data: {
-                    labels: ['New', 'Used', 'Custom', 'For Sale', 'For Rent'],
-                    datasets: [{
-                        label: 'Count',
-                        data: [condCounts.new || 0, condCounts.used || 0, condCounts.custom || 0, usageCounts.sale || 0, usageCounts.rent || 0],
-                        backgroundColor: ['#198754', '#ffc107', '#ff6b00', '#0d6efd', '#6f42c1'],
-                        borderRadius: 8, borderSkipped: false
-                    }]
-                },
-                options: {
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#f0f0f0' } }, x: { grid: { display: false } } }
+            // ── Devices ──
+            var devCtx = document.getElementById('deviceChart');
+            if (devCtx) {
+                var dLabels = (devices.labels || []).map(function (l) { return String(l).charAt(0).toUpperCase() + String(l).slice(1); });
+                var dValues = devices.data || [];
+                if (!dValues.length || !dValues.reduce(function (a, b) { return a + b; }, 0)) {
+                    devCtx.parentNode.innerHTML = '<div class="no-data-msg"><i class="bi bi-phone" style="margin-right:8px;"></i> No device data yet</div>';
+                } else {
+                    makeChart('deviceChart', {
+                        type: 'doughnut',
+                        data: { labels: dLabels, datasets: [{ data: dValues, backgroundColor: ['#ff6b00', '#1a1a2e', '#198754', '#0d6efd'], borderWidth: 0 }] },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { padding: 14, usePointStyle: true, pointStyle: 'circle' } } }, cutout: '68%' }
+                    });
                 }
-            });
+            }
+
+            // ── Leads funnel ──
+            var funnelCtx = document.getElementById('funnelChart');
+            if (funnelCtx) {
+                var sc = { new: 0, contacted: 0, converted: 0 };
+                allLeads.forEach(function (l) { var st = l.status || 'new'; if (sc[st] !== undefined) sc[st]++; });
+                makeChart('funnelChart', {
+                    type: 'bar',
+                    data: { labels: ['New', 'Contacted', 'Converted'], datasets: [{ data: [sc.new, sc.contacted, sc.converted], backgroundColor: ['#ffc107', '#0d6efd', '#198754'], borderRadius: 8, borderSkipped: false }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#f0f0f0' } }, x: { grid: { display: false } } } }
+                });
+            }
+
+            // ── Category ──
+            var categoryCtx = document.getElementById('categoryChart');
+            if (categoryCtx) {
+                var cc = {};
+                trucks.forEach(function (t) { var c = t.category || 'other'; cc[c] = (cc[c] || 0) + 1; });
+                makeChart('categoryChart', {
+                    type: 'doughnut',
+                    data: { labels: Object.keys(cc).map(function (k) { return k.charAt(0).toUpperCase() + k.slice(1); }), datasets: [{ data: Object.keys(cc).map(function (k) { return cc[k]; }), backgroundColor: ['#ff6b00', '#1a1a2e', '#0d6efd', '#198754'], borderWidth: 0 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { padding: 14, usePointStyle: true, pointStyle: 'circle' } } }, cutout: '60%' }
+                });
+            }
+
+            // ── Sources ──
+            var sourcesCtx = document.getElementById('sourcesChart');
+            if (sourcesCtx) {
+                var sLabels = (sources.labels || []).map(function (s) { return String(s).charAt(0).toUpperCase() + String(s).slice(1); });
+                var sValues = sources.data || [];
+                if (!sValues.length || !sValues.reduce(function (a, b) { return a + b; }, 0)) {
+                    sourcesCtx.parentNode.innerHTML = '<div class="no-data-msg"><i class="bi bi-megaphone" style="margin-right:8px;"></i> No source data yet</div>';
+                } else {
+                    makeChart('sourcesChart', {
+                        type: 'bar',
+                        data: { labels: sLabels, datasets: [{ label: 'Visits', data: sValues, backgroundColor: ['#ff6b00', '#0d6efd', '#e91e63', '#198754'], borderRadius: 8, borderSkipped: false }] },
+                        options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: '#f0f0f0' } }, y: { grid: { display: false } } } }
+                    });
+                }
+            }
+
+            // ── Condition ──
+            var conditionCtx = document.getElementById('conditionChart');
+            if (conditionCtx) {
+                var condCounts = {}, usageCounts = {};
+                trucks.forEach(function (t) { var c = t.condition || 'other'; condCounts[c] = (condCounts[c] || 0) + 1; var u = t.usage || 'sale'; usageCounts[u] = (usageCounts[u] || 0) + 1; });
+                makeChart('conditionChart', {
+                    type: 'bar',
+                    data: { labels: ['New', 'Used', 'Custom', 'For Sale', 'For Rent'], datasets: [{ label: 'Count', data: [condCounts.new || 0, condCounts.used || 0, condCounts.custom || 0, usageCounts.sale || 0, usageCounts.rent || 0], backgroundColor: ['#198754', '#ffc107', '#ff6b00', '#0d6efd', '#6f42c1'], borderRadius: 8, borderSkipped: false }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#f0f0f0' } }, x: { grid: { display: false } } } }
+                });
+            }
         }
     </script>
 </body>

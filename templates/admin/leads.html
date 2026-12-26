@@ -3,16 +3,16 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Leads — ASAP Admin</title>
-    <link rel="shortcut icon" href="/assets/img/logo/favicon.ico" type="image/x-icon">
-    <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/logo/favicon-32x32.png">
+    {% include "partials/admin_pwa.html" %}
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="/assets/css/admin.css">
+    <link rel="stylesheet" href="/assets/css/asap-admin.css?v=20261104">
     <style>
         .lead-vehicle {
             display: flex;
@@ -227,7 +227,7 @@
             <a href="/admin/settings" class="nav-item"><i class="bi bi-gear"></i> Settings</a>
             <div class="nav-divider"></div>
             <a href="/" class="nav-item"><i class="bi bi-globe"></i> View Website</a>
-            <a href="/admin" class="nav-item" style="color:#ff6b6b;"><i class="bi bi-box-arrow-left"></i> Sign Out</a>
+            <a href="/admin/logout" class="nav-item nav-item--logout"><i class="bi bi-box-arrow-left"></i> Sign Out</a>
         </nav>
     </aside>
     <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
@@ -240,145 +240,28 @@
                 <h5 class="mb-0" style="font-family:'Outfit',sans-serif;font-weight:800;">Leads</h5>
             </div>
             <div class="topbar-right">
-                <span class="badge" style="background:#ff6b00;font-size:.85rem;padding:8px 16px;border-radius:8px;">{{
-                    leads|length }} total</span>
+                <span class="badge" style="background:#ff6b00;font-size:.85rem;padding:8px 16px;border-radius:8px;"><span id="leadsTotalBadge">—</span> total</span>
             </div>
         </div>
 
         <div class="admin-content">
-            <!-- Stats Row -->
-            {% set new_leads = leads | selectattr('status', 'equalto', 'new') | list %}
-            {% set contacted_leads = leads | selectattr('status', 'equalto', 'contacted') | list %}
-            {% set converted_leads = leads | selectattr('status', 'equalto', 'converted') | list %}
             <div class="lead-stats-row">
-                <div class="lead-stat-mini">
-                    <h4 style="color:#ff6b00;">{{ leads|length }}</h4>
-                    <small>Total Leads</small>
-                </div>
-                <div class="lead-stat-mini">
-                    <h4 style="color:#ffc107;">{{ new_leads|length }}</h4>
-                    <small>New</small>
-                </div>
-                <div class="lead-stat-mini">
-                    <h4 style="color:#0d6efd;">{{ contacted_leads|length }}</h4>
-                    <small>Contacted</small>
-                </div>
-                <div class="lead-stat-mini">
-                    <h4 style="color:#198754;">{{ converted_leads|length }}</h4>
-                    <small>Converted</small>
-                </div>
+                <div class="lead-stat-mini"><h4 style="color:#ff6b00;" id="leadStatTotal">—</h4><small>Total Leads</small></div>
+                <div class="lead-stat-mini"><h4 style="color:#ffc107;" id="leadStatNew">—</h4><small>New</small></div>
+                <div class="lead-stat-mini"><h4 style="color:#0d6efd;" id="leadStatContacted">—</h4><small>Contacted</small></div>
+                <div class="lead-stat-mini"><h4 style="color:#198754;" id="leadStatConverted">—</h4><small>Converted</small></div>
             </div>
 
-            <!-- Filter Tabs -->
             <div class="filter-tabs">
-                <div class="filter-tab active" data-filter="all">All ({{ leads|length }})</div>
-                <div class="filter-tab" data-filter="new">🔔 New ({{ new_leads|length }})</div>
-                <div class="filter-tab" data-filter="contacted">📞 Contacted ({{ contacted_leads|length }})</div>
-                <div class="filter-tab" data-filter="converted">✅ Converted ({{ converted_leads|length }})</div>
+                <div class="filter-tab active" data-filter="all">All (<span id="tabCountAll">0</span>)</div>
+                <div class="filter-tab" data-filter="new">🔔 New (<span id="tabCountNew">0</span>)</div>
+                <div class="filter-tab" data-filter="contacted">📞 Contacted (<span id="tabCountContacted">0</span>)</div>
+                <div class="filter-tab" data-filter="converted">✅ Converted (<span id="tabCountConverted">0</span>)</div>
             </div>
 
-            {% if leads and leads|length > 0 %}
-            <!-- Lead Cards -->
-            {% for lead in leads %}
-            {% set truck = trucks_by_id.get(lead.truck_id, none) if lead.truck_id else none %}
-            <div class="lead-card" data-status="{{ lead.status | default('new') }}">
-                <div class="row align-items-center">
-                    <div class="col-lg-3 col-md-6 mb-2 mb-lg-0">
-                        <div>
-                            <strong style="font-size:1rem;">{{ lead.customer_name }}</strong>
-                            <div style="font-size:.8rem;color:#777;">
-                                <i class="bi bi-envelope"></i> {{ lead.email }}
-                            </div>
-                            {% if lead.phone %}
-                            <div style="font-size:.8rem;color:#777;">
-                                <i class="bi bi-telephone"></i> {{ lead.phone }}
-                            </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    <div class="col-lg-3 col-md-6 mb-2 mb-lg-0">
-                        {% if truck %}
-                        <div class="lead-vehicle">
-                            {% if truck.images and truck.images|length > 0 %}
-                            <img src="{{ truck.images[0] }}" alt="{{ truck.title }}">
-                            {% else %}
-                            <div class="no-img"><i class="bi bi-truck" style="color:#ccc;font-size:1.2rem;"></i></div>
-                            {% endif %}
-                            <div class="lead-vehicle-info">
-                                <strong>{{ truck.title[:28] }}</strong>
-                                <span>${{ "{:,.0f}".format(truck.price) }}</span>
-                            </div>
-                        </div>
-                        {% else %}
-                        <span style="color:#aaa;font-size:.85rem;"><i class="bi bi-chat-dots"></i> {{ lead.interest |
-                            default('General') | capitalize }} inquiry</span>
-                        {% endif %}
-                    </div>
-                    <div class="col-lg-2 col-md-4 mb-2 mb-lg-0">
-                        <div style="font-size:.78rem;color:#999;">
-                            <i class="bi bi-calendar3"></i> {{ lead.created_at.strftime('%Y-%m-%d') if lead.created_at is not string and lead.created_at else (lead.created_at[:10] if lead.created_at else
-                            (lead.date[:10] if lead.date else '—')) }}
-                        </div>
-                        <span
-                            class="badge mt-1 {{ 'bg-warning text-dark' if lead.status=='new' else 'bg-info' if lead.status=='contacted' else 'bg-success' if lead.status=='converted' else 'bg-secondary' }}">
-                            {{ lead.status | default('new') | capitalize }}
-                        </span>
-                    </div>
-                    <div class="col-lg-4 col-md-8">
-                        <div class="action-btns">
-                            {% set wa_msg = "Hello " ~ lead.customer_name ~ "! 👋 Thank you for contacting ASAP Food
-                            Trailer" %}
-                            {% if truck %}
-                            {% set wa_msg = wa_msg ~ " about our *" ~ truck.title ~ "* priced at $" ~
-                            "{:,.0f}".format(truck.price) ~ ". " %}
-                            {% if truck.images and truck.images|length > 0 %}
-                            {% set wa_msg = wa_msg ~ "📸 See it here: " ~ truck.images[0] ~ " " %}
-                            {% endif %}
-                            {% else %}
-                            {% set wa_msg = wa_msg ~ ". " %}
-                            {% endif %}
-                            {% set wa_msg = wa_msg ~ "We'd love to help you find the perfect food truck! How can we
-                            assist you today?" %}
-
-                            <a class="wa-btn" href="https://wa.me/{{ business.whatsapp }}?text={{ wa_msg | urlencode }}"
-                                target="_blank">
-                                <i class="bi bi-whatsapp"></i> WhatsApp
-                            </a>
-                            <a class="email-btn"
-                                href="mailto:{{ lead.email }}?subject=Re: Your ASAP Food Trailer Inquiry{% if truck %} - {{ truck.title }}{% endif %}"
-                                target="_blank">
-                                <i class="bi bi-envelope"></i> Email
-                            </a>
-                            {% if lead.phone %}
-                            <a class="call-btn" href="tel:{{ lead.phone }}">
-                                <i class="bi bi-telephone"></i> Call
-                            </a>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-                {% if lead.message %}
-                <div class="lead-detail mt-3">
-                    <div
-                        style="font-size:.75rem;font-weight:600;color:#999;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">
-                        Message</div>
-                    <div class="lead-message">{{ lead.message }}</div>
-                </div>
-                {% endif %}
+            <div id="leadsList">
+                <div class="admin-card"><div class="admin-card-body"><div class="empty-state"><i class="bi bi-hourglass-split"></i><p>Loading leads…</p></div></div></div>
             </div>
-            {% endfor %}
-            {% else %}
-            <div class="admin-card">
-                <div class="admin-card-body">
-                    <div class="empty-state">
-                        <i class="bi bi-inbox"></i>
-                        <p>No leads yet</p>
-                        <span style="color:#aaa;font-size:.85rem;">Leads will appear here when visitors submit contact
-                            forms or request quotes.</span>
-                    </div>
-                </div>
-            </div>
-            {% endif %}
         </div>
         <footer class="admin-footer">
             <p>&copy; 2026 ASAP Food Trailers &mdash; Admin Panel v2.0 &bull; <a href="/">View Website</a></p>
@@ -411,29 +294,139 @@
             <span>Réglages</span>
         </a>
     </nav>
-    <script src="/assets/js/admin-global.js"></script>
+    {% include "partials/config.html" %}
+    <script src="/assets/js/vendor/supabase.min.js"></script>
+    <script src="/assets/js/asap-supabase.js?v=20261226"></script>
+    <script src="/assets/js/admin-global.js?v=20261226"></script>
 
     <script>
+        var leadsCache = [];
+        var trucksById = {};
+        var currentFilter = 'all';
+
         function toggleSidebar() {
             document.getElementById('adminSidebar').classList.toggle('open');
             document.getElementById('sidebarOverlay').classList.toggle('show');
         }
+        function esc(v) {
+            return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        function fmtMoney(n) { return '$' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
 
-        // Filter tabs
+        function leadCardHtml(lead) {
+            var truck = lead.truck_id ? trucksById[lead.truck_id] : null;
+            var name = lead.name || lead.customer_name || '—';
+            var status = lead.status || 'new';
+            var waNumber = (window.ASAP_CONFIG && ASAP_CONFIG.business && ASAP_CONFIG.business.whatsapp) || '';
+            var vehicle;
+            if (truck) {
+                var img = (truck.images && truck.images.length) ? '<img src="' + esc(truck.images[0]) + '" alt="' + esc(truck.title) + '">' : '<div class="no-img"><i class="bi bi-truck" style="color:#ccc;font-size:1.2rem;"></i></div>';
+                vehicle = '<div class="lead-vehicle">' + img + '<div class="lead-vehicle-info"><strong>' + esc(String(truck.title || '').slice(0, 28)) + '</strong><span>' + fmtMoney(truck.price) + '</span></div></div>';
+            } else {
+                vehicle = '<span style="color:#aaa;font-size:.85rem;"><i class="bi bi-chat-dots"></i> ' + esc(String(lead.interest || 'General')) + ' inquiry</span>';
+            }
+            var waMsg = 'Hello ' + name + '! 👋 Thank you for contacting ASAP Food Trailer';
+            if (truck) {
+                waMsg += ' about our *' + truck.title + '* priced at $' + Number(truck.price || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }) + '. ';
+                if (truck.images && truck.images.length) waMsg += '📸 See it here: ' + truck.images[0] + ' ';
+            } else {
+                waMsg += '. ';
+            }
+            waMsg += "We'd love to help you find the perfect food truck! How can we assist you today?";
+            var dateStr = String(lead.created_at || lead.date || '').slice(0, 10) || '—';
+            var statusClass = status === 'new' ? 'bg-warning text-dark' : status === 'contacted' ? 'bg-info' : status === 'converted' ? 'bg-success' : 'bg-secondary';
+            var statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+            var emailSubject = 'Re: Your ASAP Food Trailer Inquiry' + (truck ? ' - ' + truck.title : '');
+            var messageBlock = lead.message ? '<div class="lead-detail mt-3"><div style="font-size:.75rem;font-weight:600;color:#999;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Message</div><div class="lead-message">' + esc(lead.message) + '</div></div>' : '';
+            return '<div class="lead-card" data-status="' + esc(status) + '" data-id="' + esc(lead.id) + '">' +
+                '<div class="row align-items-center">' +
+                '<div class="col-lg-3 col-md-6 mb-2 mb-lg-0"><div><strong style="font-size:1rem;">' + esc(name) + '</strong>' +
+                '<div style="font-size:.8rem;color:#777;"><i class="bi bi-envelope"></i> ' + esc(lead.email || '') + '</div>' +
+                (lead.phone ? '<div style="font-size:.8rem;color:#777;"><i class="bi bi-telephone"></i> ' + esc(lead.phone) + '</div>' : '') +
+                '</div></div>' +
+                '<div class="col-lg-3 col-md-6 mb-2 mb-lg-0">' + vehicle + '</div>' +
+                '<div class="col-lg-2 col-md-4 mb-2 mb-lg-0"><div style="font-size:.78rem;color:#999;"><i class="bi bi-calendar3"></i> ' + esc(dateStr) + '</div>' +
+                '<span class="badge mt-1 ' + statusClass + '">' + esc(statusLabel) + '</span>' +
+                '<div class="mt-1"><select class="status-select" onchange="updateLeadStatus(\'' + esc(lead.id) + '\', this.value)">' +
+                ['new', 'contacted', 'converted'].map(function (st) { return '<option value="' + st + '"' + (st === status ? ' selected' : '') + '>' + st.charAt(0).toUpperCase() + st.slice(1) + '</option>'; }).join('') +
+                '</select></div></div>' +
+                '<div class="col-lg-4 col-md-8"><div class="action-btns">' +
+                '<a class="wa-btn" href="https://wa.me/' + esc(waNumber) + '?text=' + encodeURIComponent(waMsg) + '" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>' +
+                '<a class="email-btn" href="mailto:' + esc(lead.email || '') + '?subject=' + encodeURIComponent(emailSubject) + '" target="_blank" rel="noopener"><i class="bi bi-envelope"></i> Email</a>' +
+                (lead.phone ? '<a class="call-btn" href="tel:' + esc(lead.phone) + '"><i class="bi bi-telephone"></i> Call</a>' : '') +
+                '</div></div></div>' + messageBlock + '</div>';
+        }
+
+        function renderLeads() {
+            var counts = { all: leadsCache.length, new: 0, contacted: 0, converted: 0 };
+            leadsCache.forEach(function (l) { var st = l.status || 'new'; if (counts[st] !== undefined) counts[st]++; });
+            document.getElementById('leadsTotalBadge').textContent = counts.all;
+            document.getElementById('leadStatTotal').textContent = counts.all;
+            document.getElementById('leadStatNew').textContent = counts.new;
+            document.getElementById('leadStatContacted').textContent = counts.contacted;
+            document.getElementById('leadStatConverted').textContent = counts.converted;
+            document.getElementById('tabCountAll').textContent = counts.all;
+            document.getElementById('tabCountNew').textContent = counts.new;
+            document.getElementById('tabCountContacted').textContent = counts.contacted;
+            document.getElementById('tabCountConverted').textContent = counts.converted;
+
+            var list = leadsCache;
+            if (currentFilter !== 'all') {
+                list = leadsCache.filter(function (l) { return (l.status || 'new') === currentFilter; });
+            }
+            var container = document.getElementById('leadsList');
+            if (!list.length) {
+                container.innerHTML = '<div class="admin-card"><div class="admin-card-body"><div class="empty-state"><i class="bi bi-inbox"></i><p>No leads yet</p><span style="color:#aaa;font-size:.85rem;">Leads will appear here when visitors submit contact forms or request quotes.</span></div></div></div>';
+                return;
+            }
+            container.innerHTML = list.map(leadCardHtml).join('');
+        }
+
+        window.updateLeadStatus = async function (id, status) {
+            var lead = leadsCache.find(function (l) { return l.id === id; });
+            if (!lead) return;
+            var prev = lead.status || 'new';
+            lead.status = status;
+            renderLeads();
+            try {
+                var res = await window.AdminGlobal.sb.from('leads').update({ status: status }).eq('id', id);
+                if (res.error) throw res.error;
+                if (window.AdminGlobal) window.AdminGlobal.showToast('Lead marked as ' + status, 'success');
+            } catch (e) {
+                lead.status = prev;
+                renderLeads();
+                if (window.AdminGlobal) window.AdminGlobal.showToast('Unable to update lead status', 'error');
+            }
+        };
+
         document.querySelectorAll('.filter-tab').forEach(function (tab) {
             tab.addEventListener('click', function () {
                 document.querySelectorAll('.filter-tab').forEach(function (t) { t.classList.remove('active'); });
                 this.classList.add('active');
-                var filter = this.getAttribute('data-filter');
-                document.querySelectorAll('.lead-card').forEach(function (card) {
-                    if (filter === 'all' || card.getAttribute('data-status') === filter) {
-                        card.style.display = '';
-                    } else {
-                        card.style.display = 'none';
-                    }
-                });
+                currentFilter = this.getAttribute('data-filter');
+                renderLeads();
             });
         });
+
+        async function loadLeads() {
+            try {
+                var sb = window.AdminGlobal.sb;
+                var results = await Promise.all([
+                    sb.from('leads').select('*').order('date', { ascending: false }),
+                    sb.from('trucks').select('id, title, price, images, category, slug')
+                ]);
+                if (results[0].error) throw results[0].error;
+                leadsCache = results[0].data || [];
+                trucksById = {};
+                (results[1].data || []).forEach(function (t) { trucksById[t.id] = t; });
+                renderLeads();
+            } catch (e) {
+                console.error(e);
+                document.getElementById('leadsList').innerHTML = '<div class="admin-card"><div class="admin-card-body"><div class="empty-state"><i class="bi bi-exclamation-triangle"></i><p>Unable to load leads.</p></div></div></div>';
+            }
+        }
+
+        window.AdminGlobal.ready.then(loadLeads).catch(function () { });
     </script>
 </body>
 

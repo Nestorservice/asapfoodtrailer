@@ -6,8 +6,8 @@ Generates JSON-LD, sitemaps, meta tags, Open Graph
 from datetime import datetime, timezone
 from config import settings
 
-# Official canonical domain
-BASE_URL = "https://asapfoodtrucks.site"
+# Domaine canonique configurable (staging SSLIP ou domaine officiel)
+BASE_URL = settings.SITE_URL.rstrip("/")
 
 
 def _clean_social_url(url: str) -> str:

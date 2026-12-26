@@ -1,212 +1,198 @@
 {% extends "base.html" %}
 
-{% block jsonld %}
-{% if breadcrumbs_jsonld %}
-<script type="application/ld+json">{{ breadcrumbs_jsonld | safe }}</script>
-{% endif %}
-{% endblock %}
-
 {% block content %}
 
-<!-- Page Header -->
-<div class="inner-hero bg-cover"
-    style="background: linear-gradient(135deg, rgba(10,10,10,0.85), rgba(10,10,10,0.6)), url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1400&q=70'); background-size: cover; background-position: center; padding: 160px 0 80px;">
-    <div class="container">
-        <div class="row">
-            <div class="col-lg-8">
-                <div class="heading1">
-                    <span class="sub-title2" style="color:#ff6b00;">About ASAP</span>
-                    <h1 style="color:#fff; font-family:'Outfit',sans-serif; font-weight:900;">Our Story</h1>
-                    <nav aria-label="breadcrumb" class="mt-16">
-                        <ol class="breadcrumb" style="background:transparent;padding:0;">
-                            <li class="breadcrumb-item"><a href="/" style="color:rgba(255,255,255,.7);">Home</a></li>
-                            <li class="breadcrumb-item active" style="color:#ff6b00;">About Us</li>
-                        </ol>
-                    </nav>
-                </div>
-            </div>
+<!-- ═══ PAGE HERO ═══ -->
+<section class="page-hero">
+    <div class="container page-hero__inner">
+        <div>
+            <nav class="breadcrumb" aria-label="Breadcrumb">
+                <a href="/">Home</a>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">About us</span>
+            </nav>
+            <h1 class="page-hero__title">We build kitchens<br>that have to <em style="color:var(--orange-heading)">work.</em>
+            </h1>
+            <p class="page-hero__desc">
+                ASAP Food Trucks sells, rents and builds mobile kitchens from Houston, Texas —
+                for operators who need the truck to earn from day one.
+            </p>
+        </div>
+        <div class="page-hero__side">
+            <span class="page-hero__count">{{ fleet_stats.total }}</span>
+            <span class="page-hero__count-label">Units delivered &amp; listed</span>
         </div>
     </div>
-</div>
+</section>
 
-<!-- About Section -->
-<div class="about2 sp _relative z-3">
-    <div class="container">
-        <div class="row align-items-center">
-            <div class="col-lg-6">
-                <div class="about2-images">
-                    <div class="image1" data-aos="zoom-out" data-aos-duration="900">
-                        <img src="https://images.unsplash.com/photo-1567129937968-cdad8f07e2f8?w=600&q=70&fm=webp"
-                            alt="Food truck ASAP Food Trucks" width="600" height="400" loading="lazy" decoding="async" style="border-radius:16px;max-width:100%;height:auto;">
-                    </div>
-                    <div class="image2" data-aos="zoom-out" data-aos-duration="1100">
-                        <img src="https://images.unsplash.com/photo-1565123409695-7b5ef63a2efb?w=400&q=70&fm=webp"
-                            alt="Food trailer ASAP Food Trucks" width="400" height="300" loading="lazy" decoding="async" style="border-radius:12px;max-width:100%;height:auto;">
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-6">
-                <div class="heading1 ml-30 sm:ml-0 md:ml-0 md:mt-30 sm:mt-30">
-                    <span class="sub-title2 left-side" data-aos="fade-left" data-aos-duration="800">Who We Are</span>
-                    <h2 data-aos="fade-left" data-aos-duration="1000">Trusted Partner for Mobile Food Businesses</h2>
-                    <p class="mt-16" data-aos="fade-left" data-aos-duration="1100">At ASAP Food Trucks, we're
-                        passionate about helping entrepreneurs launch and grow their mobile food businesses. With years
-                        of industry experience, we deliver premium-quality food trucks and trailers built to the highest
-                        standards.</p>
-                    <p class="mt-16" data-aos="fade-left" data-aos-duration="1200">Whether you're dreaming of a
-                        custom-built gourmet kitchen on wheels or need a reliable, ready-to-go unit, our team works with
-                        you every step of the way — from design to delivery and beyond.</p>
-                    <div class="row mt-30" data-aos="fade-left" data-aos-duration="1300">
-                        <div class="col-md-6">
-                            <div class="about2-icon-box">
-                                <div class="icon"><i class="bi bi-shield-check"
-                                        style="font-size:1.8rem;color:#ff6b00;"></i></div>
-                                <div class="text">
-                                    <p>Quality Guaranteed</p>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="about2-icon-box">
-                                <div class="icon"><i class="bi bi-truck" style="font-size:1.8rem;color:#ff6b00;"></i>
-                                </div>
-                                <div class="text">
-                                    <p>Nationwide Delivery</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="button mt-30" data-aos="fade-left" data-aos-duration="1400">
-                        <a class="theme-btn1" href="/contact"><span class="text">Contact Us </span><span
-                                class="arrow-all"><span class="arrow1"><i class="bi bi-arrow-right"></i></span><span
-                                    class="arrow2"><i class="bi bi-arrow-right"></i></span></span></a>
-                    </div>
-                </div>
+<!-- ═══ STORY ═══ -->
+<section class="section">
+    <div class="container story">
+        <div class="story__media" data-reveal>
+            <img src="/assets/img/hero/truck2.webp" alt="ASAP food trailer at a service location" width="900"
+                height="720" loading="lazy" decoding="async">
+            <div class="story__badge">
+                <strong>Houston, TX</strong>
+                <span>Built here · delivered nationwide</span>
             </div>
         </div>
+        <div class="story__text" data-reveal data-delay="1">
+            <span class="eyebrow">Who we are</span>
+            <h2 class="section-title">Practical builds,<br><em>honest numbers.</em></h2>
+            <p>
+                A food truck is a commercial kitchen squeezed into a vehicle. It has to survive heat,
+                grease, weather and a queue at 11:30 on a Saturday. That reality drives every decision
+                we make — from the gas line layout to where the prep counter sits.
+            </p>
+            <p>
+                We work with new operators and established brands alike. Some buy a unit from the lot
+                and drive it home. Others come with a menu, a budget and a city, and we spec the build
+                from the frame up.
+            </p>
+            <p>
+                Either way, you get a clear quote, a realistic timeline and a truck that is ready for
+                inspection when it leaves us.
+            </p>
+            <a class="btn btn--dark" href="/contact" style="margin-top:26px">
+                <span>Talk to our team</span>
+                <span class="btn__icon" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                </span>
+            </a>
+        </div>
     </div>
-</div>
+</section>
 
-<!-- Stats -->
-<div class="counters2 bg-cover" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);">
+<!-- ═══ VALUES ═══ -->
+<section class="section section--cream">
     <div class="container">
-        <div class="row">
-            <div class="col-lg-3 col-md-6">
-                <div data-aos="zoom-out" data-aos-duration="800">
-                    <div class="counters2-box">
-                        <div class="icon"><i class="bi bi-calendar-check" style="font-size:2.4rem;color:#ff6b00;"></i>
-                        </div>
-                        <div class="text">
-                            <h3>10+</h3>
-                            <p>Years Experience</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6">
-                <div data-aos="zoom-out" data-aos-duration="1000">
-                    <div class="counters2-box">
-                        <div class="icon"><i class="bi bi-truck" style="font-size:2.4rem;color:#ff6b00;"></i></div>
-                        <div class="text">
-                            <h3>500+</h3>
-                            <p>Units Delivered</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6">
-                <div data-aos="zoom-out" data-aos-duration="1200">
-                    <div class="counters2-box">
-                        <div class="icon"><i class="bi bi-geo-alt" style="font-size:2.4rem;color:#ff6b00;"></i></div>
-                        <div class="text">
-                            <h3>48</h3>
-                            <p>States Served</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6">
-                <div data-aos="zoom-out" data-aos-duration="800">
-                    <div class="counters2-box">
-                        <div class="icon"><i class="bi bi-star" style="font-size:2.4rem;color:#ff6b00;"></i></div>
-                        <div class="text">
-                            <h3>4.9</h3>
-                            <p>Average Rating</p>
-                        </div>
-                    </div>
-                </div>
+        <div class="section-head" data-reveal>
+            <div class="section-head__text">
+                <span class="eyebrow">What we stand for</span>
+                <h2 class="section-title">Three things we<br>do not <em>compromise on.</em></h2>
             </div>
         </div>
+        <div class="value-grid">
+            <article class="value-card" data-reveal>
+                <span class="value-card__num">01 / SAFETY</span>
+                <h3>Built to pass inspection</h3>
+                <p>Gas, electrical and plumbing are installed to code, with the documentation you need to
+                    get permitted in your city.</p>
+            </article>
+            <article class="value-card" data-reveal data-delay="1">
+                <span class="value-card__num">02 / CLARITY</span>
+                <h3>Fixed quotes, real timelines</h3>
+                <p>You see the layout, the equipment list and the price before work starts. Changes are
+                    quoted, never absorbed silently.</p>
+            </article>
+            <article class="value-card" data-reveal data-delay="2">
+                <span class="value-card__num">03 / SERVICE</span>
+                <h3>Support after handover</h3>
+                <p>Questions do not stop when the keys change hands. Call us when something needs
+                    explaining or replacing.</p>
+            </article>
+        </div>
     </div>
-</div>
+</section>
 
-<!-- Values -->
-<div class="sp" style="background:#f8f9fa;">
+<!-- ═══ NUMBERS ═══ -->
+<section class="section section--dark">
     <div class="container">
-        <div class="row">
-            <div class="col-lg-6 m-auto text-center">
-                <div class="heading1 text-center">
-                    <span class="sub-title2" data-aos="fade-left" data-aos-duration="800">Our Values</span>
-                    <h2 data-aos="fade-left" data-aos-duration="1000">What Sets Us Apart</h2>
-                </div>
+        <div class="section-head" data-reveal>
+            <div class="section-head__text">
+                <span class="eyebrow eyebrow--light">By the numbers</span>
+                <h2 class="section-title">The fleet, <em>today.</em></h2>
+                <p class="section-desc">Live figures from our current inventory — updated as units are
+                    listed, reserved and sold.</p>
             </div>
         </div>
-        <div class="row mt-30">
-            <div class="col-lg-4 col-md-6">
-                <div class="solutions2-box text-center mt-30" data-aos="fade-up" data-aos-duration="800">
-                    <div class="image-area">
-                        <div class="icon" style="margin:0 auto 16px;"><i class="bi bi-gear-wide-connected"
-                                style="font-size:2.5rem;color:#ff6b00;"></i></div>
-                    </div>
-                    <div class="content">
-                        <h4>Custom Engineering</h4>
-                        <p>Every unit is built to meet exact specifications for your unique menu and workflow.</p>
-                    </div>
-                </div>
+        <div class="about-stats" data-reveal>
+            <div class="about-stat">
+                <span class="about-stat__value">{{ fleet_stats.total }}</span>
+                <span class="about-stat__label">Units in the fleet</span>
             </div>
-            <div class="col-lg-4 col-md-6">
-                <div class="solutions2-box text-center mt-30" data-aos="fade-up" data-aos-duration="1000">
-                    <div class="image-area">
-                        <div class="icon" style="margin:0 auto 16px;"><i class="bi bi-award"
-                                style="font-size:2.5rem;color:#ff6b00;"></i></div>
-                    </div>
-                    <div class="content">
-                        <h4>Best-in-Class Quality</h4>
-                        <p>NSF-certified equipment, commercial-grade builds, and rigorous quality inspections.</p>
-                    </div>
-                </div>
+            <div class="about-stat">
+                <span class="about-stat__value">{{ fleet_stats.available }}</span>
+                <span class="about-stat__label">Available now</span>
             </div>
-            <div class="col-lg-4 col-md-6">
-                <div class="solutions2-box text-center mt-30" data-aos="fade-up" data-aos-duration="1200">
-                    <div class="image-area">
-                        <div class="icon" style="margin:0 auto 16px;"><i class="bi bi-heart-pulse"
-                                style="font-size:2.5rem;color:#ff6b00;"></i></div>
-                    </div>
-                    <div class="content">
-                        <h4>Lifetime Support</h4>
-                        <p>24/7 technical support, maintenance guidance, and warranty coverage you can rely on.</p>
-                    </div>
-                </div>
+            <div class="about-stat">
+                <span class="about-stat__value">{{ fleet_stats.rented }}</span>
+                <span class="about-stat__label">On rent</span>
+            </div>
+            <div class="about-stat">
+                <span class="about-stat__value">{{ fleet_stats.sold }}</span>
+                <span class="about-stat__label">Delivered</span>
             </div>
         </div>
     </div>
-</div>
+</section>
 
-<!-- CTA -->
-<div class="cta1 bg-cover _relative"
-    style="background: linear-gradient(135deg, rgba(255,107,0,0.95), rgba(230,80,0,0.95)); padding: 80px 0;">
-    <div class="container text-center">
-        <h2 style="color:#fff;font-family:'Outfit',sans-serif;font-weight:800;" data-aos="fade-up">Ready to Get Started?
-        </h2>
-        <p style="color:rgba(255,255,255,0.9);font-size:1.1rem;max-width:600px;margin:16px auto 30px;"
-            data-aos="fade-up" data-aos-delay="100">Let's build the food truck of your dreams. Contact our team today
-            for a free consultation.</p>
-        <a class="theme-btn1" href="/contact" style="background:#1a1a2e!important;border-color:#1a1a2e!important;"
-            data-aos="fade-up" data-aos-delay="200"><span class="text" style="color:#fff;">Contact Our Team
-            </span><span class="arrow-all"><span class="arrow1"><i class="bi bi-arrow-right"
-                        style="color:#fff;"></i></span><span class="arrow2"><i class="bi bi-arrow-right"
-                        style="color:#fff;"></i></span></span></a>
+<!-- ═══ HOW WE WORK ═══ -->
+<section class="section">
+    <div class="container">
+        <div class="section-head" data-reveal>
+            <div class="section-head__text">
+                <span class="eyebrow">The process</span>
+                <h2 class="section-title">No mystery,<br>no <em>middlemen.</em></h2>
+                <p class="section-desc">You deal directly with the people specifying and building your
+                    unit.</p>
+            </div>
+            <a class="section-link" href="/contact">Start here</a>
+        </div>
+        <div class="steps" style="border-color:var(--line)">
+            <div class="step" style="border-color:var(--line)" data-reveal>
+                <span class="step__num">01</span>
+                <h3 class="step__title" style="color:var(--ink)">Discovery call</h3>
+                <p class="step__text" style="color:var(--muted)">Menu, volume, location and budget. Fifteen
+                    minutes is usually enough.</p>
+            </div>
+            <div class="step" style="border-color:var(--line)" data-reveal data-delay="1">
+                <span class="step__num">02</span>
+                <h3 class="step__title" style="color:var(--ink)">Layout &amp; quote</h3>
+                <p class="step__text" style="color:var(--muted)">A drawing you can actually read, an
+                    equipment list and a fixed price.</p>
+            </div>
+            <div class="step" style="border-color:var(--line)" data-reveal data-delay="2">
+                <span class="step__num">03</span>
+                <h3 class="step__title" style="color:var(--ink)">Build</h3>
+                <p class="step__text" style="color:var(--muted)">Fabrication and fit-out, with progress
+                    photos and scheduled check-ins.</p>
+            </div>
+            <div class="step" style="border:0" data-reveal data-delay="3">
+                <span class="step__num">04</span>
+                <h3 class="step__title" style="color:var(--ink)">Handover</h3>
+                <p class="step__text" style="color:var(--muted)">Walkthrough, paperwork and delivery —
+                    ready for your first service.</p>
+            </div>
+        </div>
     </div>
-</div>
+</section>
+
+<!-- ═══ CTA ═══ -->
+<section class="cta-band">
+    <div class="container cta-band__inner">
+        <div>
+            <span class="eyebrow" style="color:#0c0c0e">Ready when you are</span>
+            <h2 class="cta-band__title">Let's put your menu<br>on wheels.</h2>
+            <p class="cta-band__desc">Call, email or send the form. We will tell you what is realistic for
+                your budget.</p>
+        </div>
+        <div class="cta-band__actions">
+            <a class="btn btn--dark btn--lg" href="/contact">
+                <span>Contact us</span>
+                <span class="btn__icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                </span>
+            </a>
+            <a class="btn btn--ghost btn--lg" href="/catalog">See inventory</a>
+        </div>
+    </div>
+</section>
 
 {% endblock %}

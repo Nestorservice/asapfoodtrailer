@@ -29,13 +29,11 @@ const AdminChat = (function() {
     // Fetch Quick Replies
     async function loadQuickReplies() {
         try {
-            const res = await fetch('/api/admin/quick-replies');
-            if(!res.ok) return;
-            const data = await res.json();
-            if(data.ok) {
-                quickReplies = data.replies;
-                renderQuickReplies();
-            }
+            const sb = window.AdminGlobal.sb;
+            const res = await sb.from('quick_replies').select('id, text, created_at').order('created_at', { ascending: true });
+            if (res.error) return;
+            quickReplies = res.data || [];
+            renderQuickReplies();
         } catch(e) {}
     }
     function renderQuickReplies() {
@@ -371,25 +369,18 @@ const AdminChat = (function() {
     return {
         init: async function() {
             try {
-                const res = await fetch('/api/chat/admin-token');
-                if(!res.ok) throw new Error('Token error');
-                const authData = await res.json();
-                
-                client = new StreamChat(authData.api_key);
-                await client.connectUser({id: authData.user_id, name: 'Support ASAP'}, authData.token);
-                
-                const filter = { type: 'messaging', members: { $in: ['asap-admin'] } };
-                const sort = [{ field: 'last_message_at', direction: -1 }];
-                channels = await client.queryChannels(filter, sort, { watch:true, state:true, limit:50 });
-                
-                // Events
+                await window.AdminGlobal.ready;
+                client = await window.ASAPChat.createAdminClient();
+                channels = await client.queryChannels();
+
+                // Events (Stream-like API provided by chat-client.js)
                 client.on('message.new', event => {
                     renderList();
                     if(activeChannel && event.cid === activeChannel.cid) {
                         renderMsgs();
                         try { activeChannel.markRead(); } catch(e){}
                     }
-                    if (event.user.id !== 'asap-admin') {
+                    if (event.user && event.user.id !== 'asap-admin') {
                         if (window.AdminGlobal) {
                             window.AdminGlobal.playSound();
                         } else if (notifSound) {
@@ -397,16 +388,16 @@ const AdminChat = (function() {
                         }
                     }
                 });
-                
+
                 client.on('typing.start', event => {
-                    if(activeChannel && event.cid === activeChannel.cid && event.user.id !== 'asap-admin') {
+                    if(activeChannel && event.cid === activeChannel.cid && event.user && event.user.id !== 'asap-admin') {
                         $('chatTyping').style.display = 'block';
                         $('scrollBadge').style.display = 'none';
                     }
                 });
-                
+
                 client.on('typing.stop', event => {
-                    if(activeChannel && event.cid === activeChannel.cid && event.user.id !== 'asap-admin') {
+                    if(activeChannel && event.cid === activeChannel.cid && event.user && event.user.id !== 'asap-admin') {
                         $('chatTyping').style.display = 'none';
                     }
                 });
@@ -416,20 +407,32 @@ const AdminChat = (function() {
                 client.on('reaction.new', event => { if(activeChannel && event.cid === activeChannel.cid) renderMsgs(); });
                 client.on('reaction.deleted', event => { if(activeChannel && event.cid === activeChannel.cid) renderMsgs(); });
 
+                client.on('channel.new', event => {
+                    if (!event.channel) return;
+                    if (!channels.some(c => c.id === event.channel.id)) {
+                        channels.push(event.channel);
+                        renderList();
+                        if (window.AdminGlobal) window.AdminGlobal.playSound();
+                    }
+                });
+
                 renderList();
                 loadQuickReplies();
-                
+
                 $('convSearch').addEventListener('input', () => renderList());
-                
+
                 window.addEventListener('popstate', function() {
                     if($('chatWindow') && $('chatWindow').classList.contains('active')) {
                         AdminChat.closeConv(null, false);
                     }
                 });
 
-            } catch(e) { console.error('Init fail', e); }
+            } catch(e) {
+                console.error('Init fail', e);
+                if (window.AdminGlobal) window.AdminGlobal.showToast('Impossible de charger les conversations.', 'error');
+            }
         },
-        
+
         setFilter: function(f) {
             currentFilter = f;
             document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
@@ -663,13 +666,16 @@ const AdminChat = (function() {
             const v = $('newQRInput').value.trim();
             if(!v) return;
             try {
-                const res = await fetch('/api/admin/quick-replies', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text: v}) });
-                if(res.ok) { $('newQRInput').value=''; loadQuickReplies(); }
+                const sb = window.AdminGlobal.sb;
+                const id = window.ASAP.uuid();
+                const res = await sb.from('quick_replies').insert({ id: id, text: v });
+                if(!res.error) { $('newQRInput').value=''; loadQuickReplies(); }
             } catch(e){}
         },
         deleteQuickReply: async function(id) {
             try {
-                await fetch('/api/admin/quick-replies/' + id, { method: 'DELETE' });
+                const sb = window.AdminGlobal.sb;
+                await sb.from('quick_replies').delete().eq('id', id);
                 loadQuickReplies();
             } catch(e){}
         },
@@ -774,31 +780,27 @@ const AdminChat = (function() {
         },
         toggleGlobalNotifications: async function() {
             const btn = $('btnNotifGlobal');
+            if (!window.AdminGlobal) return;
 
-            // Quick toggle for audio mute/unmute if clicked
-            if (window.AdminGlobal && window.AdminGlobal.toggleMute) {
+            // First click enables push; once subscribed the bell mutes the sound.
+            const state = await window.AdminGlobal.getPushState();
+            if (state === 'subscribed') {
                 const isMuted = window.AdminGlobal.toggleMute();
                 if (btn) {
                     btn.innerHTML = isMuted ? '<i class="bi bi-bell-slash-fill" style="color:#ff3b30;"></i>' : '<i class="bi bi-bell-fill" style="color:#25d366;"></i>';
                 }
-                if (window.AdminGlobal.showToast) {
-                    window.AdminGlobal.showToast(isMuted ? 'Notifications sonores coupées 🔕' : 'Notifications sonores activées 🔔', isMuted ? 'error' : 'success');
-                }
+                window.AdminGlobal.showToast(isMuted ? 'Notifications sonores coupées 🔕' : 'Notifications sonores activées 🔔', isMuted ? 'error' : 'success');
+                return;
             }
 
-            if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-                return;
-            }
-            if (Notification.permission === 'denied') {
-                return;
-            }
-            try {
-                const p = await Notification.requestPermission();
-                if (p === 'granted') {
-                    await AdminChat.setupWebPush();
-                }
-            } catch(e) {
-                console.error('[Notif setup]', e);
+            const result = await window.AdminGlobal.enablePush();
+            if (result.ok) {
+                if (btn) btn.innerHTML = '<i class="bi bi-bell-fill" style="color:#25d366;"></i>';
+                window.AdminGlobal.showToast('Notifications push activées 🔔', 'success');
+            } else if (result.reason === 'denied') {
+                window.AdminGlobal.showToast('Notifications bloquées dans les réglages du navigateur.', 'error');
+            } else {
+                window.AdminGlobal.showToast('Impossible d’activer les notifications.', 'error');
             }
         },
         deleteAllHistory: function() {
@@ -828,10 +830,11 @@ const AdminChat = (function() {
 
         deleteConv: async function() {
             if(!activeChannel || !confirm('Supprimer définitivement cette conversation ?')) return;
+            const removedId = activeChannel.id;
             try {
                 await activeChannel.delete();
+                channels = channels.filter(c => c.id !== removedId);
                 this.closeConv();
-                channels = channels.filter(c => c.id !== activeChannel.id);
                 renderList();
             } catch(e) { alert('Erreur suppression chat.'); }
         },
@@ -841,81 +844,17 @@ const AdminChat = (function() {
             p.classList.toggle('open');
         },
 
-        // Web Push setup — returns true if subscription saved successfully
+        // Web Push setup — delegates to the shared PWA manager.
         setupWebPush: async function() {
-            try {
-                console.log('[Push] Fetching VAPID key...');
-                const req = await fetch('/api/push/vapid-key');
-                if (!req.ok) { console.error('[Push] VAPID fetch failed:', req.status); return false; }
-                const vapidData = await req.json();
-                if (!vapidData || !vapidData.publicKey) { console.error('[Push] No public key in response'); return false; }
-
-                const reg = await navigator.serviceWorker.ready;
-                console.log('[Push] SW ready, state:', reg.active ? reg.active.state : 'none');
-
-                const key = vapidData.publicKey;
-                const padding = '='.repeat((4 - key.length % 4) % 4);
-                const base64 = (key + padding).replace(/-/g, '+').replace(/_/g, '/');
-                const rawData = atob(base64);
-                const authKey = new Uint8Array(rawData.length);
-                for (let i = 0; i < rawData.length; i++) authKey[i] = rawData.charCodeAt(i);
-
-                let oldSub = await reg.pushManager.getSubscription();
-                console.log('[Push] Existing subscription:', oldSub ? oldSub.endpoint.split('/').slice(0,3).join('/') : 'none');
-                let needsSubscribe = true;
-
-                if (oldSub) {
-                    try {
-                        const curKeyArray = new Uint8Array(oldSub.options.applicationServerKey);
-                        let match = curKeyArray.length === authKey.length;
-                        if (match) {
-                            for (let i = 0; i < curKeyArray.length; ++i) { if (curKeyArray[i] !== authKey[i]) { match = false; break; } }
-                        }
-                        if (!match) {
-                            console.log('[Push] VAPID key changed, unsubscribing old...');
-                            await oldSub.unsubscribe();
-                            oldSub = null;
-                        } else {
-                            needsSubscribe = false;
-                            console.log('[Push] Reusing existing subscription');
-                        }
-                    } catch(e) { await oldSub.unsubscribe(); oldSub = null; }
-                }
-
-                let sub = oldSub;
-                if (needsSubscribe) {
-                    console.log('[Push] Subscribing to push manager...');
-                    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: authKey });
-                    console.log('[Push] New subscription created:', sub.endpoint.split('/').slice(0,3).join('/'));
-                }
-
-                if (sub) {
-                    const resp = await fetch('/api/push/subscribe', {
-                        method: 'POST', headers: {'Content-Type':'application/json'},
-                        body: JSON.stringify({ subscription: sub.toJSON() })
-                    });
-                    const result = await resp.json();
-                    console.log('[Push] Server save result:', result);
-                    return result.ok === true;
-                }
-                console.error('[Push] No subscription object after setup');
-                return false;
-            } catch(e) {
-                console.error('[Push] Setup error:', e.name, '-', e.message);
-                return false;
-            }
+            if (!window.AdminGlobal || !window.AdminGlobal.enablePush) return false;
+            const result = await window.AdminGlobal.enablePush();
+            return !!(result && result.ok);
         }
     };
 })();
 
 document.addEventListener('DOMContentLoaded', () => {
     AdminChat.init();
-    if ('serviceWorker' in navigator && 'PushManager' in window) {
-        navigator.serviceWorker.register('/sw.js')
-            .then(() => Notification.requestPermission())
-            .then(p => { if (p === 'granted') AdminChat.setupWebPush(); })
-            .catch(e => console.error('[SW] Registration failed:', e));
-    }
 });
 
 // Fix iOS viewport heights natively

@@ -1,182 +1,263 @@
 {% extends "base.html" %}
+{% from "partials/macros.html" import truck_card, money with context %}
 
-{% block jsonld %}
-{% if breadcrumbs_jsonld %}
-<script type="application/ld+json">{{ breadcrumbs_jsonld | safe }}</script>
-{% endif %}
-{% endblock %}
+{% set is_trucks_page = request.url.path == '/food-trucks' %}
+{% set is_trailers_page = request.url.path == '/food-trailers' %}
 
 {% block content %}
 
-{% if filters.get('category') == 'truck' %}
-    {% set page_title = 'Food Trucks for Sale' %}
-    {% set page_sub = 'Our Food Truck Fleet' %}
-    {% set crumb_label = 'Food Trucks' %}
-{% elif filters.get('category') == 'trailer' %}
-    {% set page_title = 'Food Trailers for Sale' %}
-    {% set page_sub = 'Our Food Trailer Fleet' %}
-    {% set crumb_label = 'Food Trailers' %}
-{% else %}
-    {% set page_title = 'Food Trucks & Trailers for Sale' %}
-    {% set page_sub = 'Our Fleet' %}
-    {% set crumb_label = 'Inventory' %}
-{% endif %}
-
-<!-- Page Header -->
-<div class="inner-hero bg-cover"
-    style="background: linear-gradient(135deg, rgba(10,10,10,0.85), rgba(10,10,10,0.6)), url('/assets/img/inventory.jpeg'); background-size: cover; background-position: center; padding: 160px 0 80px;">
-    <div class="container">
-        <div class="row">
-            <div class="col-lg-8">
-                <div class="heading1">
-                    <span class="sub-title2" style="color:#ff6b00;">{{ page_sub }}</span>
-                    <h1 style="color:#fff; font-family:'Outfit',sans-serif; font-weight:900;">{{ page_title }}</h1>
-                    <nav aria-label="breadcrumb" class="mt-16">
-                        <ol class="breadcrumb" style="background:transparent;padding:0;">
-                            <li class="breadcrumb-item"><a href="/" style="color:rgba(255,255,255,.7);">Home</a></li>
-                            <li class="breadcrumb-item active" style="color:#ff6b00;">{{ crumb_label }}</li>
-                        </ol>
-                    </nav>
-                </div>
-            </div>
+<!-- ═══ PAGE HERO ═══ -->
+<section class="page-hero">
+    <div class="container page-hero__inner">
+        <div>
+            <nav class="breadcrumb" aria-label="Breadcrumb">
+                <a href="/">Home</a>
+                <span aria-hidden="true">/</span>
+                {% if is_trucks_page %}
+                <a href="/catalog">Inventory</a>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">Food trucks</span>
+                {% elif is_trailers_page %}
+                <a href="/catalog">Inventory</a>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">Food trailers</span>
+                {% else %}
+                <span aria-current="page">Inventory</span>
+                {% endif %}
+            </nav>
+            <h1 class="page-hero__title">
+                {% if is_trucks_page %}Food trucks built to <em style="color:var(--orange-heading)">move.</em>
+                {% elif is_trailers_page %}Food trailers with <em style="color:var(--orange-heading)">more room.</em>
+                {% else %}The whole <em style="color:var(--orange-heading)">fleet.</em>{% endif %}
+            </h1>
+            <p class="page-hero__desc">
+                {% if is_trucks_page %}
+                Street-ready mobile kitchens — new builds, inspected pre-owned units and turnkey rentals.
+                {% elif is_trailers_page %}
+                More counter space, more storage, lower entry cost. Tow it, park it, open the window.
+                {% else %}
+                Every truck and trailer currently on the lot. Filter by budget, condition or how you plan to use it.
+                {% endif %}
+            </p>
+        </div>
+        <div class="page-hero__side">
+            <span class="page-hero__count">{{ trucks|length }}</span>
+            <span class="page-hero__count-label">Units listed</span>
         </div>
     </div>
-</div>
+</section>
 
-<div class="sp">
-    <div class="container">
-        <div class="row">
-            <!-- Filters Sidebar -->
-            <div class="col-lg-3">
-                <div class="asap-filters-sidebar" data-aos="fade-right" data-aos-duration="800">
-                    <h5 style="font-weight:700;margin-bottom:24px;"><i class="bi bi-funnel"></i> Filters</h5>
-                    <form action="/catalog" method="get">
-                        <div class="mb-4">
-                            <label class="form-label" for="filterCategory">Category</label>
-                            <select name="category" id="filterCategory" class="form-select">
-                                <option value="">All Types</option>
-                                <option value="truck" {{ 'selected' if filters.get('category')=='truck' }}>Food Trucks
-                                </option>
-                                <option value="trailer" {{ 'selected' if filters.get('category')=='trailer' }}>Food
-                                    Trailers</option>
-                            </select>
-                        </div>
-                        <div class="mb-4">
-                            <label class="form-label" for="filterCondition">Condition</label>
-                            <select name="condition" id="filterCondition" class="form-select">
-                                <option value="">Any Condition</option>
-                                <option value="new" {{ 'selected' if filters.get('condition')=='new' }}>New</option>
-                                <option value="used" {{ 'selected' if filters.get('condition')=='used' }}>Used</option>
-                                <option value="custom" {{ 'selected' if filters.get('condition')=='custom' }}>Custom
-                                    Built</option>
-                            </select>
-                        </div>
-                        <div class="mb-4">
-                            <label class="form-label" for="filterUsage">Usage</label>
-                            <select name="usage" id="filterUsage" class="form-select">
-                                <option value="">Buy or Rent</option>
-                                <option value="sale" {{ 'selected' if filters.get('usage')=='sale' }}>For Sale</option>
-                                <option value="rent" {{ 'selected' if filters.get('usage')=='rent' }}>For Rent</option>
-                            </select>
-                        </div>
-                        <div class="mb-4">
-                            <label class="form-label" for="filterSearch">Search</label>
-                            <input type="text" name="search" id="filterSearch" class="form-control"
-                                placeholder="Keyword..." value="{{ filters.get('search', '') }}">
-                        </div>
-                        <button type="submit" class="theme-btn1 w-100" style="text-align:center;"><span
-                                class="text">Apply Filters </span><span class="arrow-all"><span class="arrow1"><i
-                                        class="bi bi-arrow-right"></i></span><span class="arrow2"><i
-                                        class="bi bi-arrow-right"></i></span></span></button>
-                        {% if filters %}
-                        <a href="/catalog" class="btn btn-outline-secondary w-100 mt-2" style="border-radius:8px;">Clear
-                            Filters</a>
-                        {% endif %}
-                    </form>
-                </div>
+<!-- ═══ CATALOG ═══ -->
+<section class="section section--tight">
+    <div class="container catalog-layout">
+
+        <!-- Filters -->
+        <aside class="filters" id="filtersPanel" aria-label="Filter inventory">
+            <div class="filters__head">
+                <h2 class="filters__title">Filters</h2>
+                <a class="filters__reset" href="{{ request.url.path }}">Reset</a>
+                <button class="filters__reset" type="button" data-filters-close
+                    aria-label="Close filters">Close</button>
             </div>
 
-            <!-- Truck Grid -->
-            <div class="col-lg-9">
-                <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-                    <p class="mb-0" style="color:#777;font-weight:500;">Showing <strong style="color:#1a1a2e;">{{
-                            trucks|length }}</strong> vehicles</p>
+            <form method="get" action="{{ request.url.path }}" id="filtersForm">
+                {% if is_trucks_page %}
+                <input type="hidden" name="category" value="truck">
+                {% elif is_trailers_page %}
+                <input type="hidden" name="category" value="trailer">
+                {% endif %}
+
+                <div class="filters__group">
+                    <label class="filters__label" for="filterSearch">Search</label>
+                    <div class="field search-field">
+                        <input class="input" type="search" id="filterSearch" name="search"
+                            value="{{ filters.get('search', '') }}" placeholder="Name, keyword…">
+                    </div>
                 </div>
 
-                {% if trucks|length > 0 %}
-                <div class="row">
-                    {% for truck in trucks %}
-                    <div class="col-lg-4 col-md-6">
-                        <div class="asap-truck-card mt-30" data-aos="fade-up"
-                            data-aos-duration="{{ 600 + loop.index0 * 100 }}">
-                            <div class="truck-card-image">
-                                {% if truck.images and truck.images|length > 0 %}
-                                {% set c_img = truck.images[0] %}
-                                {% if 'res.cloudinary.com' in c_img and '/image/upload/' in c_img and '/upload/f_' not in c_img %}
-                                    {% set c_webp = c_img | replace('/image/upload/', '/image/upload/f_webp,q_auto,w_600,c_limit/') %}
-                                {% else %}
-                                    {% set c_webp = c_img %}
-                                {% endif %}
-                                <picture>
-                                    <source type="image/webp" srcset="{{ c_webp }}">
-                                    <img src="{{ c_img }}" alt="{{ truck.title }} — food truck" width="500" height="375" loading="lazy" decoding="async">
-                                </picture>
-                                {% else %}
-                                <picture>
-                                    <source type="image/webp" srcset="https://images.unsplash.com/photo-1565123409695-7b5ef63a2efb?w=500&q=70&fm=webp">
-                                    <img src="https://images.unsplash.com/photo-1565123409695-7b5ef63a2efb?w=500&q=70"
-                                        alt="{{ truck.title }}" width="500" height="375" loading="lazy" decoding="async">
-                                </picture>
-                                {% endif %}
-                                <div class="truck-card-badges">
-                                    {% if truck.condition == 'new' %}
-                                    <span class="badge bg-success">New</span>
-                                    {% elif truck.condition == 'used' %}
-                                    <span class="badge bg-warning text-dark">Used</span>
-                                    {% else %}
-                                    <span class="badge" style="background:#ff6b00;color:#fff;">Custom</span>
-                                    {% endif %}
-                                </div>
-                            </div>
-                            <div class="truck-card-body">
-                                <h3><a href="/{{ truck.category }}/{{ truck.slug }}">{{ truck.title }}</a></h3>
-                                <p class="truck-card-desc">{{ truck.description[:80] }}...</p>
-                                <div class="truck-card-specs">
-                                    <span><i class="bi bi-rulers"></i> {{ truck.specs.length | default('—') }}</span>
-                                    <span><i class="bi bi-lightning"></i> {{ truck.specs.voltage | default('—')
-                                        }}</span>
-                                </div>
-                                <div class="truck-card-footer">
-                                    <div class="truck-price">
-                                        {% if truck.usage == 'rent' %}
-                                        <span class="price">${{ "{:,.0f}".format(truck.price)
-                                            }}</span><small>/mo</small>
-                                        {% else %}
-                                        <span class="price">${{ "{:,.0f}".format(truck.price) }}</span>
-                                        {% endif %}
-                                    </div>
-                                    <a href="/{{ truck.category }}/{{ truck.slug }}" class="theme-btn1"
-                                        style="padding:8px 16px;font-size:.82rem;"><span class="text">View </span><span
-                                            class="arrow-all"><span class="arrow1"><i
-                                                    class="bi bi-arrow-right"></i></span><span class="arrow2"><i
-                                                    class="bi bi-arrow-right"></i></span></span></a>
-                                </div>
-                            </div>
+                {% if not is_trucks_page and not is_trailers_page %}
+                <fieldset class="filters__group">
+                    <legend class="filters__label">Type</legend>
+                    <div class="chip-list">
+                        <div class="chip">
+                            <input type="radio" id="catAll" name="category" value=""
+                                {{ 'checked' if not filters.get('category') }}>
+                            <label for="catAll">All</label>
+                        </div>
+                        <div class="chip">
+                            <input type="radio" id="catTruck" name="category" value="truck"
+                                {{ 'checked' if filters.get('category') == 'truck' }}>
+                            <label for="catTruck">Food trucks</label>
+                        </div>
+                        <div class="chip">
+                            <input type="radio" id="catTrailer" name="category" value="trailer"
+                                {{ 'checked' if filters.get('category') == 'trailer' }}>
+                            <label for="catTrailer">Trailers</label>
                         </div>
                     </div>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <div class="text-center py-5">
-                    <i class="bi bi-search" style="font-size:3rem;color:#ccc;"></i>
-                    <h4 class="mt-3" style="font-weight:700;">No vehicles found</h4>
-                    <p style="color:#777;">Try adjusting your filters or <a href="/catalog"
-                            style="color:#ff6b00;">browse all inventory</a>.</p>
-                </div>
+                </fieldset>
                 {% endif %}
+
+                <fieldset class="filters__group">
+                    <legend class="filters__label">Condition</legend>
+                    <div class="chip-list">
+                        <div class="chip">
+                            <input type="radio" id="condAll" name="condition" value=""
+                                {{ 'checked' if not filters.get('condition') }}>
+                            <label for="condAll">Any</label>
+                        </div>
+                        <div class="chip">
+                            <input type="radio" id="condNew" name="condition" value="new"
+                                {{ 'checked' if filters.get('condition') == 'new' }}>
+                            <label for="condNew">New</label>
+                        </div>
+                        <div class="chip">
+                            <input type="radio" id="condUsed" name="condition" value="used"
+                                {{ 'checked' if filters.get('condition') == 'used' }}>
+                            <label for="condUsed">Pre-owned</label>
+                        </div>
+                        <div class="chip">
+                            <input type="radio" id="condCustom" name="condition" value="custom"
+                                {{ 'checked' if filters.get('condition') == 'custom' }}>
+                            <label for="condCustom">Custom</label>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="filters__group">
+                    <legend class="filters__label">Availability</legend>
+                    <div class="chip-list">
+                        <div class="chip">
+                            <input type="radio" id="useAll" name="usage" value=""
+                                {{ 'checked' if not filters.get('usage') }}>
+                            <label for="useAll">Sale &amp; rent</label>
+                        </div>
+                        <div class="chip">
+                            <input type="radio" id="useSale" name="usage" value="sale"
+                                {{ 'checked' if filters.get('usage') == 'sale' }}>
+                            <label for="useSale">For sale</label>
+                        </div>
+                        <div class="chip">
+                            <input type="radio" id="useRent" name="usage" value="rent"
+                                {{ 'checked' if filters.get('usage') == 'rent' }}>
+                            <label for="useRent">For rent</label>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="filters__group">
+                    <legend class="filters__label">Monthly / sale price</legend>
+                    <div class="price-row">
+                        <div class="field">
+                            <label class="sr-only" for="minPrice">Minimum price</label>
+                            <input class="input" type="number" inputmode="numeric" min="0" step="500" id="minPrice"
+                                name="min_price" value="{{ filters.get('min_price', '') }}" placeholder="Min $">
+                        </div>
+                        <div class="field">
+                            <label class="sr-only" for="maxPrice">Maximum price</label>
+                            <input class="input" type="number" inputmode="numeric" min="0" step="500" id="maxPrice"
+                                name="max_price" value="{{ filters.get('max_price', '') }}" placeholder="Max $">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <button class="btn btn--primary btn--block filters__apply" type="submit">
+                    <span>Show results</span>
+                    <span class="btn__icon" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                    </span>
+                </button>
+            </form>
+        </aside>
+        <div class="filters-scrim" id="filtersScrim" hidden></div>
+
+        <!-- Results -->
+        <div class="catalog-results" id="catalogResults" data-category="{{ 'truck' if is_trucks_page else ('trailer' if is_trailers_page else '') }}">
+            <div class="catalog-toolbar">
+                <p class="catalog-count"><strong>{{ trucks|length }}</strong> {{ 'unit' if trucks|length == 1 else 'units' }} found</p>
+                <button class="btn btn--ghost btn--sm filters-toggle" type="button" data-filters-toggle
+                    aria-expanded="false" aria-controls="filtersPanel">
+                    <span>Filters</span>
+                    <span class="btn__icon" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M4 6h16M7 12h10M10 18h4" />
+                        </svg>
+                    </span>
+                </button>
             </div>
+
+            {% if filters %}
+            <div class="active-filters">
+                {% if filters.get('category') %}
+                <span class="active-filter">{{ 'Food trucks' if filters.category == 'truck' else 'Food trailers' }}</span>
+                {% endif %}
+                {% if filters.get('condition') %}
+                <span class="active-filter">{{ filters.condition|title }}</span>
+                {% endif %}
+                {% if filters.get('usage') %}
+                <span class="active-filter">{{ 'For rent' if filters.usage == 'rent' else 'For sale' }}</span>
+                {% endif %}
+                {% if filters.get('search') %}
+                <span class="active-filter">“{{ filters.search }}”</span>
+                {% endif %}
+                <a class="active-filter" href="{{ request.url.path }}">Clear all ×</a>
+            </div>
+            {% endif %}
+
+            {% if trucks %}
+            <div class="truck-grid">
+                {% for truck in trucks %}
+                {{ truck_card(truck, reveal=true, delay=(loop.index0 % 3) + 1, priority=(loop.index == 1)) }}
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <h2>Nothing matches those filters</h2>
+                <p>Try widening the budget or clearing a filter. New units are added weekly.</p>
+                <a class="btn btn--primary" href="{{ request.url.path }}">
+                    <span>Clear filters</span>
+                    <span class="btn__icon" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                    </span>
+                </a>
+            </div>
+            {% endif %}
         </div>
     </div>
-</div>
+</section>
 
+<!-- ═══ CTA ═══ -->
+<section class="cta-band">
+    <div class="container cta-band__inner">
+        <div>
+            <span class="eyebrow" style="color:#0c0c0e">Can't see the right one?</span>
+            <h2 class="cta-band__title">We build to order.</h2>
+            <p class="cta-band__desc">Tell us the menu, the budget and the city. We will spec a truck around it.</p>
+        </div>
+        <div class="cta-band__actions">
+            <a class="btn btn--dark btn--lg" href="/contact">
+                <span>Start a custom build</span>
+                <span class="btn__icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                </span>
+            </a>
+        </div>
+    </div>
+</section>
+
+{% endblock %}
+
+{% block scripts_extra %}
+<script>window.CATALOG_TRUCKS = {{ trucks | tojson }};</script>
+<script src="/assets/js/catalog.js?v=20261226" defer></script>
 {% endblock %}

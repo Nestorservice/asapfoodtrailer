@@ -31,10 +31,25 @@ class Settings:
         e.strip()
         for e in os.getenv("ADMIN_EMAILS", "admin@asapfoodtrailer.com").split(",")
     ]
+    # Mot de passe administrateur unique (env). Vide = connexion refusée sauf
+    # mot de passe personnalisé déjà enregistré (data/custom_passwords.json).
+    ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+    SESSION_SECRET = os.getenv("SESSION_SECRET", "")
+    SESSION_TTL_HOURS = int(os.getenv("SESSION_TTL_HOURS", "8"))
+    LOGIN_MAX_ATTEMPTS = int(os.getenv("LOGIN_MAX_ATTEMPTS", "5"))
+    LOGIN_WINDOW_MINUTES = int(os.getenv("LOGIN_WINDOW_MINUTES", "15"))
+
+    # Site public (canonique). Remplaçable par le domaine de staging.
+    SITE_URL = os.getenv("SITE_URL", "https://asapfoodtrucks.site").rstrip("/")
 
     # Server
     HOST = os.getenv("HOST", "0.0.0.0")
     PORT = int(os.getenv("PORT", "8000"))
+
+    @property
+    def cookie_secure(self) -> bool:
+        """Secure cookies whenever the public site is served over HTTPS."""
+        return self.SITE_URL.startswith("https://")
 
     # Business Info
     BUSINESS_NAME = os.getenv("BUSINESS_NAME", "ASAP Food Trucks")
